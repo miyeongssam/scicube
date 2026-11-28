@@ -160,7 +160,7 @@ function wireItem(id, sheet){
   const tog = (k, btn) => { const s = loadSet(k); s.has(id) ? s.delete(id) : s.add(id); saveSet(k, s); btn.classList.toggle('on', s.has(id)); };
   document.getElementById('bmBtn').onclick = e => tog('sc.bm', e.currentTarget);
   document.getElementById('unsureBtn').onclick = e => tog('sc.unsure', e.currentTarget);
-  document.getElementById('memoBtn').onclick = () => openMemo(id);
+  document.getElementById('memoBtn').onclick = () => (localStorage.getItem('sc.noteTab') === '필기' ? openInk(id) : openMemo(id));
   document.getElementById('sheetBtn').onclick = sheet;
   document.getElementById('aiBtn').onclick = () => openAI(id);
   document.getElementById('commBtn').onclick = () => openComm(id);
@@ -298,8 +298,8 @@ function problem(id){
   if (inS){ wireSess(S); if (S.pAt){ view.querySelector('.stem').style.visibility = 'hidden'; view.querySelector('.choices').style.visibility = 'hidden'; } }
   crumbSet(inS ? S.title : UNAME(keyOf(q)));
   paint();
-  if (pendingMemo){ pendingMemo = false; if (!pendingTab) pendingTab = '메모'; }
-  if (pendingTab){ const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '답안지': () => openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t](); }
+  if (pendingMemo){ const pm = pendingMemo === '필기' ? '필기' : '메모'; pendingMemo = false; if (!pendingTab) pendingTab = pm; }
+  if (pendingTab){ const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t](); }
 }
 
 function concept(name){
@@ -318,18 +318,18 @@ function srcOf(id){ return byId[id] ? byId[id]['출처'] : (window.scExamSrc || 
 let panelTab = '', pendingTab = '';
 // 오른쪽 창이 열려 있는 동안 그 아이콘(연필 · ✓ · 커뮤니티 · AI)을 파랗게 (원장 11/03 4차 검토)
 function markIcons(){
-  const on = document.body.classList.contains('panel-open') ? ({'메모': 'memoBtn', '답안지': 'sheetBtn', '커뮤니티': 'commBtn', 'AI': 'aiBtn'})[panelTab] : '';
+  const on = document.body.classList.contains('panel-open') ? ({'메모': 'memoBtn', '필기': 'memoBtn', '답안지': 'sheetBtn', '커뮤니티': 'commBtn', 'AI': 'aiBtn'})[panelTab] : '';
   ['memoBtn', 'sheetBtn', 'commBtn', 'aiBtn'].forEach(k => { const b = document.getElementById(k); if (b) b.classList.toggle('act', k === on); });
 }
 function panelHead(tab){
   panelTab = tab;
-  const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
+  const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
   return `<div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
     <span class="sp"></span><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
 }
 function wirePanel(){
   document.getElementById('px').onclick = closePanel;
-  const go = {'메모': () => openMemo(curQ()), '답안지': () => onExamItem() && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
+  const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => onExamItem() && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
   panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => go[b.dataset.t]());
   panel.scrollTop = 0;
   document.body.classList.add('panel-open');
@@ -351,6 +351,7 @@ const HILITE = [['없음', 'transparent'], ['노랑', '#FFF3A3'], ['초록', '#C
 const FCOLOR = [['검정', '#111111'], ['빨강', '#E5484D'], ['파랑', '#2F6BFF'], ['초록', '#22A06B'], ['회색', '#888888']];
 function openMemo(id){
   if (!id) return;
+  try { localStorage.setItem('sc.noteTab', '메모'); } catch(e){}
   let html = ''; try { html = localStorage.getItem(memoKey(id)) || ''; } catch(e){}
   const pal = (kind, list) => `<div class="pal" id="pal-${kind}">${list.map(c => `<button data-${kind}="${c[1]}" title="${c[0]}"><span style="${kind === 'hi' ? 'background' : 'color'}:${c[1] === 'transparent' ? '#fff' : c[1]}">${kind === 'hi' ? (c[1] === 'transparent' ? '✕' : '&nbsp;') : 'A'}</span></button>`).join('')}</div>`;
   panel.innerHTML = panelHead('메모') + `<div class="sub">${esc(srcOf(id))}</div>
@@ -470,6 +471,95 @@ function openSheet(){
     <span><span class="dot bad"></span> 내가 고른 답(틀림)</span><span><span class="dot ans"></span> 정답</span><span><b class="sq">?</b> 잘 모르는 문제</span></div>`
     + (S && S.ids.includes(cur) && !S.review ? `<div class="sheetgo"><span class="sub">고름 ${L.filter(q => res[q.id] || (pick[q.id] || {}).sel).length} / ${L.length}</span><a class="btn btn-p" href="#/풀기/끝">채점하기</a></div>` : '');
   wirePanel();
+}
+
+// 필기 노트(원장 11/29 시안 ⑧ · 「아이패드 · 갤럭시 펜으로 옆에 계산하고 풀이」): 펜(애플펜슬 · S펜) · 마우스로만 그어지고 손가락 · 손바닥은 안 그어짐
+// (「손가락으로도 쓰기」를 켜면 손가락도). 도구 = 펜 · 형광펜 · 지우개(닿은 획을 지움) · 색 3 · 굵기 2 · 되돌리기 · 다시 하기 · 모두 지우기.
+// 문항마다 이 기기에 저장(sc.ink.문항, 점은 화면 폭 기준 — 폭이 바뀌면 같은 비율로 늘이고 줄임). 기기 사이 동기화는 다음 단계
+const INK_COLORS = [['검정', '#111111'], ['파랑', '#2F6BFF'], ['빨강', '#E5484D']];
+function inkKey(id){ return 'sc.ink.' + id; }
+function loadInk(id){ try { const v = JSON.parse(localStorage.getItem(inkKey(id)) || 'null'); return v && Array.isArray(v.s) ? v : {w: 0, s: []}; } catch(e){ return {w: 0, s: []}; } }
+function inkIds(){ return Q.filter(q => { try { const v = localStorage.getItem(inkKey(q.id)); return !!v && JSON.parse(v).s.length > 0; } catch(e){ return false; } }).map(q => q.id); }
+function drawStrokes(ctx, strokes, k){
+  strokes.forEach(st => { const p = st.p; if (!p || !p.length) return;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = st.c; ctx.fillStyle = st.c; ctx.globalAlpha = st.t === 'hl' ? 0.32 : 1;
+    if (p.length === 1){ ctx.beginPath(); ctx.arc(p[0][0] * k, p[0][1] * k, Math.max(1, st.w * k / 2), 0, 7); ctx.fill(); ctx.restore(); return; }
+    if (st.t === 'hl'){   // 형광펜은 한 줄로(겹친 곳이 진해지지 않게)
+      ctx.lineWidth = st.w * k; ctx.beginPath(); ctx.moveTo(p[0][0] * k, p[0][1] * k); p.slice(1).forEach(q => ctx.lineTo(q[0] * k, q[1] * k)); ctx.stroke(); ctx.restore(); return; }
+    for (let i = 1; i < p.length; i++){   // 펜: 점 사이를 부드러운 곡선으로, 누르는 힘만큼 굵게
+      const a = p[i - 1], b = p[i], m0 = i > 1 ? [(p[i - 2][0] + a[0]) / 2, (p[i - 2][1] + a[1]) / 2] : a, m1 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      ctx.lineWidth = st.w * k * (0.55 + 0.9 * (b[2] == null ? 0.5 : b[2]));
+      ctx.beginPath(); ctx.moveTo(m0[0] * k, m0[1] * k); ctx.quadraticCurveTo(a[0] * k, a[1] * k, m1[0] * k, m1[1] * k); ctx.stroke(); }
+    const a = p[p.length - 2], b = p[p.length - 1]; ctx.beginPath(); ctx.moveTo((a[0] + b[0]) / 2 * k, (a[1] + b[1]) / 2 * k); ctx.lineTo(b[0] * k, b[1] * k); ctx.stroke();
+    ctx.restore(); });
+}
+function openInk(id){
+  if (!id) return;
+  try { localStorage.setItem('sc.noteTab', '필기'); } catch(e){}
+  let tool = {}; try { tool = JSON.parse(localStorage.getItem('sc.inkTool') || '{}'); } catch(e){}
+  tool = Object.assign({t: 'pen', c: '#111111', w: 2.4, finger: false}, tool);
+  const data = loadInk(id); let undo = [], redo = [];
+  panel.innerHTML = panelHead('필기') + `<div class="sub">${esc(srcOf(id))}</div>
+    <div class="itbar">
+      <button data-t="pen" title="펜">✎</button><button data-t="hl" title="형광펜">▬</button><button data-t="er" title="지우개 — 닿은 획을 지움">⌫</button><span class="sep"></span>
+      ${INK_COLORS.map(([n, c]) => `<button class="ic2" data-c="${c}" title="${n}"><span style="background:${c}"></span></button>`).join('')}<span class="sep"></span>
+      <button data-w="1.6" title="가늘게"><span class="wd" style="width:4px;height:4px"></span></button><button data-w="2.4" title="보통"><span class="wd" style="width:7px;height:7px"></span></button><button data-w="3.6" title="굵게"><span class="wd" style="width:10px;height:10px"></span></button><span class="sep"></span>
+      <button id="iUndo" title="되돌리기">↶</button><button id="iRedo" title="다시 하기">↷</button>
+      <span class="sp"></span><button class="btn btn-s" id="iClear">모두 지우기</button></div>
+    <div class="ipad" id="ipad"><canvas id="icv"></canvas></div>
+    <div class="mfoot"><label class="opt" style="margin:0"><input type="checkbox" id="iFinger" ${tool.finger ? 'checked' : ''}> 손가락으로도 쓰기</label><span id="isave">${data.s.length ? '이 문항 필기 · 저장됨 ✓' : '펜으로 쓰면 이 문항에 저장돼요'}</span></div>`;
+  wirePanel();
+  const pad = document.getElementById('ipad'), cv = document.getElementById('icv'), ctx = cv.getContext('2d'), sv = document.getElementById('isave');
+  let W = 0, H = 0, k = 1, cur = null, timer;
+  const redraw = () => { ctx.clearRect(0, 0, W, H); drawStrokes(ctx, data.s, k); };
+  const size = () => { if (!pad.isConnected) return; const w2 = pad.clientWidth; if (!w2) return;
+    W = w2; H = Math.max(420, Math.round(window.innerHeight - pad.getBoundingClientRect().top - 64)); const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!data.w) data.w = W; k = W / data.w; redraw(); };
+  const save = () => { clearTimeout(timer); timer = setTimeout(() => {
+    try { data.s.length ? localStorage.setItem(inkKey(id), JSON.stringify(data)) : localStorage.removeItem(inkKey(id)); sv.textContent = data.s.length ? '이 문항 필기 · 저장됨 ✓' : '비어 있어요'; }
+    catch(e){ sv.textContent = '저장 공간이 모자라 저장하지 못했어요'; } }, 300); };
+  const mark = () => {
+    panel.querySelectorAll('.itbar [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tool.t));
+    panel.querySelectorAll('.itbar [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === tool.c));
+    panel.querySelectorAll('.itbar [data-w]').forEach(b => b.classList.toggle('on', +b.dataset.w === tool.w));
+    cv.style.cursor = tool.t === 'er' ? 'cell' : 'crosshair';
+    try { localStorage.setItem('sc.inkTool', JSON.stringify(tool)); } catch(e){} };
+  panel.querySelectorAll('.itbar [data-t]').forEach(b => b.onclick = () => { tool.t = b.dataset.t; mark(); });
+  panel.querySelectorAll('.itbar [data-c]').forEach(b => b.onclick = () => { tool.c = b.dataset.c; if (tool.t === 'er') tool.t = 'pen'; mark(); });
+  panel.querySelectorAll('.itbar [data-w]').forEach(b => b.onclick = () => { tool.w = +b.dataset.w; if (tool.t === 'er') tool.t = 'pen'; mark(); });
+  document.getElementById('iFinger').onchange = e => { tool.finger = e.target.checked; mark(); };
+  const doAct = (a, back) => {   // 되돌리기 · 다시 하기: 그은 획 · 지운 획 · 모두 지우기
+    if (a.add) back ? data.s.splice(data.s.indexOf(a.add), 1) : data.s.push(a.add);
+    else if (a.del) back ? a.del.forEach(x => data.s.push(x)) : a.del.forEach(x => { const i = data.s.indexOf(x); if (i >= 0) data.s.splice(i, 1); });
+    else if (a.clear) { data.s.length = 0; if (back) a.clear.forEach(x => data.s.push(x)); }
+    redraw(); save(); };
+  document.getElementById('iUndo').onclick = () => { const a = undo.pop(); if (a){ doAct(a, true); redo.push(a); } };
+  document.getElementById('iRedo').onclick = () => { const a = redo.pop(); if (a){ doAct(a, false); undo.push(a); } };
+  document.getElementById('iClear').onclick = () => { if (!data.s.length || !confirm('이 문항 필기를 모두 지울까요? (되돌리기로 살릴 수 있어요)')) return;
+    undo.push({clear: data.s.slice()}); redo = []; data.s.length = 0; redraw(); save(); };
+  const toPt = e => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / k).toFixed(1), +((e.clientY - r.top) / k).toFixed(1), e.pointerType === 'pen' ? +((e.pressure || 0.5)).toFixed(2) : 0.5]; };
+  const erase = pt => { for (let i = data.s.length - 1; i >= 0; i--){ const st = data.s[i], r = st.w / 2 + 8 / k;
+    if (st.p.some(q => Math.hypot(q[0] - pt[0], q[1] - pt[1]) < r)){ cur.del.push(st); data.s.splice(i, 1); } } };
+  cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch' && !tool.finger) return;   // 손가락 · 손바닥은 안 그어짐
+    if (e.button > 0) return;
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch(_){}
+    const pt = toPt(e);
+    if (tool.t === 'er'){ cur = {er: true, del: []}; erase(pt); redraw(); return; }
+    cur = {t: tool.t, c: tool.t === 'hl' && tool.c === '#111111' ? '#FFD400' : tool.c, w: tool.t === 'hl' ? 14 : tool.w, p: [pt]}; data.s.push(cur); redraw(); });   // 형광펜은 검정 대신 노랑
+  cv.addEventListener('pointermove', e => { if (!cur) return; e.preventDefault();
+    let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; if (!evs || !evs.length) evs = [e];   // 묶음 신호가 비어 오는 기기도 있음
+    evs.forEach(ev => { const pt = toPt(ev);
+      if (cur.er) erase(pt); else { const l = cur.p[cur.p.length - 1]; if (Math.hypot(pt[0] - l[0], pt[1] - l[1]) > 0.8 / k) cur.p.push(pt); } });
+    redraw(); });
+  const up = () => { if (!cur) return;
+    if (cur.er){ if (cur.del.length){ undo.push({del: cur.del}); redo = []; } } else { undo.push({add: cur}); redo = []; }
+    cur = null; redraw(); save(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
+  cv.addEventListener('touchstart', e => { if (!tool.finger) return; e.preventDefault(); }, {passive: false});   // 손가락으로 쓸 때 화면이 같이 밀리지 않게
+  mark(); size();
+  if (window.ResizeObserver) new ResizeObserver(() => { if (pad.isConnected && pad.clientWidth !== W) size(); }).observe(pad);
 }
 
 // AI 질문: 자리만 먼저(서버에 올릴 때 연결 — 지금은 적어 둔 질문이 이 기기에 남는다)
@@ -859,7 +949,7 @@ function myV(sub){
     ${rows ? `<table class="extab"><thead><tr><th>과목</th><th>소단원</th><th>푼 횟수</th><th>정답률</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     <a class="myrow" href="#/오답노트/이력">문제풀이 이력<span>테스트마다 맞힘 · 틀림</span><b>›</b></a>
     <h2 class="exh2">내 필기장</h2>
-    <a class="myrow" href="#/마이/필기장">메모한 문항<span>${memoIds().length}문항</span><b>›</b></a>
+    <a class="myrow" href="#/마이/필기장">필기 · 메모한 문항<span>${new Set(memoIds().concat(inkIds())).size}문항</span><b>›</b></a>
     <h2 class="exh2">다시 볼 것</h2>
     <a class="myrow" href="#/오답노트/틀림">틀림 ${wrongIds(h).length} · 헷갈림 ${un.size} · 북마크 ${bm.size}<span>오답노트로</span><b>›</b></a>
     <h2 class="exh2">설정</h2>
@@ -884,14 +974,17 @@ try { applyFs(); } catch(e){}
 // 내 필기장(F16): 문제 옆 암기 메모(이 문항에 붙어 저장)를 단원별로 모아 본다. 누르면 그 문항이 메모와 함께 열림. 펜 필기는 필기 노트를 넣으면 여기에 함께
 function notebookV(){
   document.body.classList.remove('done'); crumbSet('내 필기장');
-  const ids = memoIds(), by = {};
+  const memo = new Set(memoIds()), ink = new Set(inkIds()), ids = Q.map(q => q.id).filter(id => memo.has(id) || ink.has(id)), by = {};
   ids.forEach(id => { const k = keyOf(byId[id]); (by[k] = by[k] || []).push(id); });
   const txt = id => { try { return (localStorage.getItem('sc.memo.' + id) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); } catch(e){ return ''; } };
   view.innerHTML = `<div class="excrumb"><a href="#/마이">마이</a> › <b>내 필기장</b></div><h1>내 필기장</h1>
-    <p class="exnote">문제 옆 「암기 메모」에 쓴 글이 문항마다 저장되어 여기 모여요. 줄을 누르면 그 문항이 열려요.</p>
-    ${ids.length ? Object.keys(by).map(k => `<h2 class="exh2">${esc(UNAME(k))}</h2><div class="rows">${by[k].map(id => `<a class="row" href="#/문항/${id}" data-memo="1"><span class="t">${esc(byId[id]['출처'])}<span class="pv">${esc(txt(id))}</span></span><span class="mark">›</span></a>`).join('')}</div>`).join('')
-      : '<p class="exnote">아직 메모한 문항이 없어요. 문제 화면 연필 단추로 메모를 쓰면 여기에 모여요.</p>'}`;
-  view.querySelectorAll('[data-memo]').forEach(a => a.addEventListener('click', () => { pendingMemo = true; }));
+    <p class="exnote">문제 옆 「필기 노트」 · 「암기 메모」에 쓴 것이 문항마다 저장되어 여기 모여요. 줄을 누르면 그 문항이 필기와 함께 열려요.</p>
+    ${ids.length ? Object.keys(by).map(k => `<h2 class="exh2">${esc(UNAME(k))}</h2><div class="rows">${by[k].map(id => `<a class="row nrow2" href="#/문항/${id}" data-nb="${ink.has(id) ? '필기' : '메모'}">${ink.has(id) ? `<canvas class="nthumb" data-ink="${id}" width="240" height="150"></canvas>` : '<span class="nthumb nmemo">메모</span>'}<span class="t">${esc(byId[id]['출처'])}<span class="pv">${[ink.has(id) ? '필기' : '', memo.has(id) ? esc(txt(id)) : ''].filter(Boolean).join(' · ')}</span></span><span class="mark">›</span></a>`).join('')}</div>`).join('')
+      : '<p class="exnote">아직 필기 · 메모한 문항이 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'}`;
+  view.querySelectorAll('canvas[data-ink]').forEach(c => { const d = loadInk(c.dataset.ink), x = c.getContext('2d'); if (!d.w) return;
+    const ys = d.s.flatMap(st => st.p.map(p => p[1])), top = Math.max(0, Math.min(...ys) - 10), kk = 240 / d.w;
+    x.save(); x.translate(0, -top * kk); drawStrokes(x, d.s, kk); x.restore(); });
+  view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = a.dataset.nb; }));
 }
 let pendingMemo = false;
 
@@ -953,7 +1046,7 @@ function route(){
   const p = h.split('/'), kind = p[1], arg = p[2];
   document.body.classList.toggle('athome', !kind);
   // 화면이 바뀌면 패널은 닫는다. 단 문항 → 문항으로 넘길 때 열어 둔 메모 · 답안지 · 커뮤니티 · AI 창은 그대로 둔다(원장 11/29 F6)
-  const keepTab = kind === '문항' && lastKind === '문항' && document.body.classList.contains('panel-open') && ['메모', '답안지', '커뮤니티', 'AI'].includes(panelTab) ? panelTab : '';
+  const keepTab = kind === '문항' && lastKind === '문항' && document.body.classList.contains('panel-open') && ['메모', '필기', '답안지', '커뮤니티', 'AI'].includes(panelTab) ? panelTab : '';
   if (keepTab) pendingTab = keepTab; else { pendingTab = ''; closePanel(); }
   lastKind = kind;
   if (kind !== '문항' && kind !== '풀기'){ const S9 = sess(); if (S9 && S9.review) saveSess(null); }   // 답안지에서 문항 보러 간 묶음은 문항 밖으로 나가면 끝

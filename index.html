@@ -253,6 +253,15 @@ body.done .ch.correct .num{background:var(--primary);border-color:var(--primary)
 body.done .ch.mywrong{border-color:var(--danger);color:var(--danger)}
 body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);color:#fff}
 .check{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.itbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}
+.itbar > button:not(.btn){width:34px;height:34px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;font-size:15px;background:var(--bg)}
+.itbar > button.on{border-color:var(--primary);color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.itbar .ic2 span{width:16px;height:16px;border-radius:50%;display:block}.itbar .wd{display:block;border-radius:50%;background:currentColor}
+.itbar .sep{width:1px;height:22px;background:var(--line)}.itbar .sp{flex:1}
+.ipad{border:1px solid var(--line);border-radius:8px;background:repeating-linear-gradient(var(--bg) 0 31px,#EEF1F5 31px 32px);overflow:hidden}
+.ipad canvas{display:block;touch-action:none;-webkit-user-select:none;user-select:none}
+.nrow2{align-items:center;gap:12px}.nthumb{width:120px;height:75px;border:1px solid var(--line);border-radius:6px;flex:none;background:var(--bg)}
+.nmemo{display:grid;place-items:center;color:var(--sub);font-size:13px}
 .qfoot{display:flex;align-items:center;gap:8px;margin-top:16px}.qfoot .sp{flex:1}.qchk{display:inline-flex;gap:8px}
 .sheetgo{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .srow.wrong{background:#FFF5F6}.sr.u{color:var(--line-strong)}
@@ -339,7 +348,7 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="sync.js?v=3"></script>
 <script src="exam.js?v=18"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=19"></script>
+<script src="boot.js?v=20"></script>
 
 </body>
 </html>

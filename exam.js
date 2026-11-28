@@ -104,7 +104,7 @@
       const rows = [...hist].sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * d || (a.no - b.no) * -1; });
       document.getElementById('exHist').innerHTML = `<table class="extab"><thead><tr>${COLS.map(([c, t]) => `<th data-k="${c}">${t}${c === k ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead><tbody>
         ${rows.map(r => `<tr><td>${r.no}</td><td>${e(r.name)}</td><td><b>${r.score}점</b></td><td>${mmss(r.secs)}${r.pauses ? `<div class="exnote">멈춤 ${r.pauses}번</div>` : ''}</td><td>${r.correct}/${r.count}</td><td>${r.try}회</td><td>${day(r.at)}</td>
-          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지/1" data-rv="${e(r.id)}" data-t="${r.try}">복습</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">다시 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지/1" data-rv="${e(r.id)}" data-t="${r.try}">답안지 보기</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">새로 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
       document.querySelectorAll('#exHist th[data-k]').forEach(h => h.onclick = () => {
         sortBy = sortBy.k === h.dataset.k ? { k: h.dataset.k, d: -sortBy.d } : { k: h.dataset.k, d: h.dataset.k === 'name' ? 1 : -1 };
         try { sessionStorage.setItem(SKEY, JSON.stringify(sortBy)); } catch (x) {}
@@ -336,7 +336,7 @@
     v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="#/시험">시험 목록</a> › <b>${e(r.name)}</b> › ${r.try}회 풀이</div>
       <div class="exres"><div class="excard"><div class="sub">${r.try}회 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
-          <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">복습하기</a></div>
+          <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">답안지 보기</a></div>
         <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항 복습</div>${omrHTML(r, id)}</div></div></div>`;
     document.getElementById('exAll').onclick = () => setWrongOnly(false);
     v().querySelectorAll('.srow').forEach(a => a.addEventListener('click', () => setWrongOnly(false)));
@@ -407,7 +407,7 @@
     if (s.started) { location.hash = `#/시험/${s.id}`; return; }
     if (n) {
       modal('처음부터 다시 풀까요?', `<p>${n + 1}회 풀이로 새로 시작합니다.</p><p class="exnote">앞에서 푼 기록과 점수는 그대로 남습니다.</p>`,
-        [['취소', () => {}], ['다시 풀기', () => { location.hash = `#/시험/${s.id}/다시`; }, true]]);
+        [['취소', () => {}], ['새로 풀기', () => { location.hash = `#/시험/${s.id}/다시`; }, true]]);
       return;
     }
     if (!s.pause_ok) {

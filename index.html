@@ -253,6 +253,16 @@ body.done .ch.correct .num{background:var(--primary);border-color:var(--primary)
 body.done .ch.mywrong{border-color:var(--danger);color:var(--danger)}
 body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);color:#fff}
 .check{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.qfoot{display:flex;align-items:center;gap:8px;margin-top:16px}.qfoot .sp{flex:1}.qchk{display:inline-flex;gap:8px}
+.sheetgo{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.srow.wrong{background:#FFF5F6}.sr.u{color:var(--line-strong)}
+.hist td{font-size:14px;vertical-align:middle}.hist td.bad{color:var(--danger);font-weight:700}.hist .btn{white-space:nowrap}
+.kd{font-size:12px;border-radius:5px;padding:1px 7px;background:#F1F2F4;color:#555;white-space:nowrap}.kd.t{background:#EEF3FF;color:var(--primary)}.kd.e{background:#F3EEFF;color:#6B4EFF}
+.myhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.mytiles .card{padding:10px 14px}
+.myrow{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}.myrow span{flex:1;text-align:right;color:var(--sub);font-size:14px}.myrow b{color:var(--line-strong)}
+.myset{display:flex;flex-direction:column;gap:18px}
+.instline{display:flex;align-items:center;gap:6px;margin-top:28px;padding-top:12px;border-top:1px solid var(--line);color:var(--sub);font-size:14px}.instline .ic{margin-left:auto}
+.cgm{margin:18px 0 4px;font-size:16px}.cgs{margin:10px 0 6px;font-size:14px;color:var(--sub);font-weight:600}
 .result{font-size:17px;font-weight:700;margin-top:16px}
 .result.ok{color:var(--primary)}.result.bad{color:var(--danger)}
 /* 통계 줄(알렌처럼) — 정답률 · 누적 · 평균은 서버가 생기면 채운다 */
@@ -327,9 +337,9 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=3"></script>
-<script src="exam.js?v=17"></script>
+<script src="exam.js?v=18"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=18"></script>
+<script src="boot.js?v=19"></script>
 
 </body>
 </html>

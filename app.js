@@ -33,7 +33,8 @@ const ICON = {
 };
 // 고른 답(정답 확인 전) — 답안지에 바로 보이도록 따로 남긴다
 function loadPick(){ try { return JSON.parse(localStorage.getItem('sc.pick') || '{}'); } catch(e){ return {}; } }
-function savePick(id, v){ const p = loadPick(); p[id] = v; try { localStorage.setItem('sc.pick', JSON.stringify(p)); } catch(e){} }
+function savePick(id, v){ const p = loadPick(); p[id] = v; try { localStorage.setItem('sc.pick', JSON.stringify(p)); } catch(e){}
+  try { const S = JSON.parse(localStorage.getItem('sc.sess')); if (S && S.tid && !S.review && window.scSync.test) window.scSync.test(S.tid); } catch(e){} }   // 풀던 테스트의 고른 답도 서버로(다른 기기에서 이어 풀기 · D-804)
 function clearRes(id){ window.scSync.cleared(id); const r = loadRes(); delete r[id]; const p = loadPick(); delete p[id];
   try { localStorage.setItem('sc.res', JSON.stringify(r)); localStorage.setItem('sc.pick', JSON.stringify(p)); } catch(e){} }
 // 풀이 기록: 한 번 풀 때마다 한 줄 → 서버로 보낸다(정답률 · 평균 시간은 서버에서 계산)
@@ -517,8 +518,10 @@ function openInk(id){
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (!data.w) data.w = W; k = W / data.w; redraw(); };
   const save = () => { clearTimeout(timer); timer = setTimeout(() => {
-    try { data.s.length ? localStorage.setItem(inkKey(id), JSON.stringify(data)) : localStorage.removeItem(inkKey(id)); sv.textContent = data.s.length ? '이 문항 필기 · 저장됨 ✓' : '비어 있어요'; }
-    catch(e){ sv.textContent = '저장 공간이 모자라 저장하지 못했어요'; } }, 300); };
+    data.t = Date.now();   // 고친 때 — 기기 사이 동기화에서 나중 것이 이김(D-804). 다 지워도 빈 노트로 남겨 다른 기기에 알린다
+    try { localStorage.setItem(inkKey(id), JSON.stringify(data)); sv.textContent = data.s.length ? '이 문항 필기 · 저장됨 ✓' : '비어 있어요'; }
+    catch(e){ sv.textContent = '저장 공간이 모자라 저장하지 못했어요'; }
+    if (window.scSync.ink) window.scSync.ink(id); }, 300); };
   const mark = () => {
     panel.querySelectorAll('.itbar [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === tool.t));
     panel.querySelectorAll('.itbar [data-c]').forEach(b => b.classList.toggle('on', b.dataset.c === tool.c));
@@ -554,8 +557,9 @@ function openInk(id){
       if (cur.er) erase(pt); else { const l = cur.p[cur.p.length - 1]; if (Math.hypot(pt[0] - l[0], pt[1] - l[1]) > 0.8 / k) cur.p.push(pt); } });
     redraw(); });
   const up = () => { if (!cur) return;
+    const changed = !cur.er || cur.del.length > 0;   // 빈 곳을 지우개로 문지른 것은 저장 · 서버 전송 안 함
     if (cur.er){ if (cur.del.length){ undo.push({del: cur.del}); redo = []; } } else { undo.push({add: cur}); redo = []; }
-    cur = null; redraw(); save(); };
+    cur = null; redraw(); if (changed) save(); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
   cv.addEventListener('touchstart', e => { if (!tool.finger) return; e.preventDefault(); }, {passive: false});   // 손가락으로 쓸 때 화면이 같이 밀리지 않게
   mark(); size();
@@ -627,8 +631,10 @@ const SKEY2 = 'sc.sess';
 // 내가 푼 테스트(원장 11/29 시안 3판 ③): 단원별 · 오늘의 문항 · 오답노트 묶음 하나 = 한 줄 — 이어 풀기 · 답안지 보기 · 새로 풀기
 function loadTests(){ try { return JSON.parse(localStorage.getItem('sc.tests') || '[]'); } catch(e){ return []; } }
 function putTest(t){ const l = loadTests(), i = l.findIndex(x => x.id === t.id);
-  if (i < 0) l.push(Object.assign({at: new Date().toISOString()}, t)); else Object.assign(l[i], t);
-  try { localStorage.setItem('sc.tests', JSON.stringify(l.slice(-300))); } catch(e){} }
+  const now = new Date().toISOString();
+  if (i < 0) l.push(Object.assign({at: now}, t, {upd: now})); else Object.assign(l[i], t, {upd: now});
+  try { localStorage.setItem('sc.tests', JSON.stringify(l.slice(-300))); } catch(e){}
+  if (window.scSync.test) window.scSync.test(t.id); }
 const testKind = title => title.startsWith('오늘의') ? '오늘의 문항' : title.startsWith('오답노트') ? '오답노트' : '내가 만든';
 const newTid = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function sess(){ try { return JSON.parse(localStorage.getItem(SKEY2)); } catch(e){ return null; } }

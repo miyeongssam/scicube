@@ -77,8 +77,68 @@ window.scSync = (function () {
     notes.forEach(n => { try { localStorage.setItem('sc.memo.' + n.question_id, n.html); } catch (e) {} });
   }
 
+  // 내가 푼 테스트(sc.tests) · 필기 노트(sc.ink.문항)도 계정마다(원장 11/29 「기기 동기화도 해」 · D-804)
+  // 줄마다 고친 때(upd · t)를 달아, 기기와 서버 중 나중 것이 이긴다. 풀던 테스트는 고른 답(pick)도 함께 실어 다른 기기에서 이어 푼다
+  const tStamp = t => t.upd || t.end || t.at || '';
+  const timers = {};
+  const later = (key, fn, ms) => { clearTimeout(timers[key]); timers[key] = setTimeout(fn, ms); };
+  function testRow(t) {
+    const d = Object.assign({}, t);
+    if (d.status !== '끝') { const p = get('sc.pick', {}), pk = {}; (d.ids || []).forEach(i => { if (p[i]) pk[i] = p[i]; }); d.pick = pk; }
+    return { user_id: uid, tid: t.id, data: d, updated_at: new Date().toISOString() };
+  }
+  async function pushTests(ids) {
+    const l = get('sc.tests', []), rows = l.filter(t => t.id && (!ids || ids.includes(t.id))).map(testRow);
+    for (let i = 0; i < rows.length; i += 200) await sb.from('user_tests').upsert(rows.slice(i, i + 200), { onConflict: 'user_id,tid' });
+  }
+  async function pullTests() {
+    const rows = await all('user_tests', 'tid,data');
+    const local = get('sc.tests', []), byTid = {}, up = [];
+    local.forEach(t => { byTid[t.id] = t; });
+    const pick = get('sc.pick', {}); let pickCh = false;
+    rows.forEach(r => {
+      const s = r.data || {}, l = byTid[r.tid];
+      if (!l || tStamp(s) > tStamp(l)) {
+        if (s.pick) { Object.keys(s.pick).forEach(i => { if (!pick[i]) { pick[i] = s.pick[i]; pickCh = true; } }); }
+        const c = Object.assign({}, s); delete c.pick; byTid[r.tid] = c;
+      }
+    });
+    const seen = new Set(rows.map(r => r.tid));
+    local.forEach(t => { const r = rows.find(x => x.tid === t.id); if (!seen.has(t.id) || (r && tStamp(t) > tStamp(r.data || {}))) up.push(t.id); });
+    const merged = Object.values(byTid).sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-300);
+    put('sc.tests', merged);
+    if (pickCh) put('sc.pick', pick);
+    if (up.length) await pushTests(up);
+  }
+  async function pullInk() {
+    const rows = await all('user_ink', 'question_id,data'), seen = new Set();
+    rows.forEach(r => {
+      seen.add(r.question_id);
+      const k = 'sc.ink.' + r.question_id, l = get(k, null), s = r.data || {};
+      if (!l || (s.t || 0) > (l.t || 0)) put(k, s);
+      else if ((l.t || 0) > (s.t || 0)) sendInk(r.question_id);
+    });
+    try { Object.keys(localStorage).filter(k => k.startsWith('sc.ink.') && !seen.has(k.slice(7))).forEach(k => sendInk(k.slice(7))); } catch (e) {}
+  }
+  async function sendInk(qid) {
+    // 다 지운 필기도 빈 줄(s: [])로 올린다 — 그래야 다른 기기의 옛 필기가 되살아나지 않는다
+    const d = get('sc.ink.' + qid, null);
+    if (d && Array.isArray(d.s)) await sb.from('user_ink').upsert({ user_id: uid, question_id: qid, data: d, updated_at: new Date().toISOString() }, { onConflict: 'user_id,question_id' });
+  }
+  // 다른 기기에서 쓴 것을 앱으로 돌아올 때 다시 받는다(30초에 한 번까지)
+  let lastPull = 0;
+  async function refresh() {
+    if (!uid || Date.now() - lastPull < 30000) return;
+    lastPull = Date.now();
+    try { await Promise.all([pullTests(), pullInk()]); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+
   return {
-    async init(id) { uid = id; forOwner(id); await sendAttempts(); await pull(); },
+    async init(id) { uid = id; forOwner(id); await sendAttempts(); await pull(); lastPull = Date.now(); try { await Promise.all([pullTests(), pullInk()]); } catch (e) {} },
+    test(tid) { if (uid) later('t' + tid, () => pushTests([tid]).catch(() => {}), 800); },
+    ink(qid) { if (uid) later('i' + qid, () => sendInk(qid).catch(() => {}), 1500); },
+    refresh,
     attempt() { sendAttempts(); },
     cleared(qid) { const c = get('sc.cleared', {}); c[qid] = new Date().toISOString(); put('sc.cleared', c); },
     async set(k, s) {

@@ -183,7 +183,7 @@
       const q = x.items[cur], last = cur === x.items.length - 1;
       P.innerHTML = `<div class="exq"><div class="exno">${q.no}번${q.points ? ` <span class="exnote">${q.points}점</span>` : ''}</div>
           <div class="stem x">${fix(q.stem)}</div>
-          <div class="choices">${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${e(c)}</span></div>`).join('')}</div></div>
+          <div class="choices">${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${(window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
           ${last ? '<button class="btn btn-p" id="exGo2">제출하기</button>' : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
@@ -366,7 +366,7 @@
       <div class="bar2"><span class="exqn">${q.no}번</span><span class="sub">${e(q.source)}${q.points ? ` · ${q.points}점` : ''}</span>
         <span style="flex:1"></span>${U.toolsHTML(q.id)}</div>
       <div class="stem x">${fix(q.stem)}</div>
-      <div class="choices">${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${e(t)}</span></div>`).join('')}</div>
+      <div class="choices">${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${(window.chHTML || e)(t)}</span></div>`).join('')}</div>
       <div class="after">
         ${U.resultHTML(q.ok, q.picked ? '' : ' <span class="sub">답을 쓰지 않았습니다</span>')}
         <div class="stat" id="stat">${U.statInner(q.id, q.seconds, times)}</div>

@@ -2,6 +2,9 @@
 const Q = SC['문항'], C = SC['개념'];
 const byId = Object.fromEntries(Q.map(q => [q.id, q]));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// 선지 글: 카드의 분수 {{위 | 아래}}를 문제 글과 같은 분수 꼴로 그린다(선지는 글자 그대로라 「{{1 | 3}}」이 보이던 것 — 원장 2026-11-28 원본 대조)
+const chHTML = s => esc(s).replace(/\{\{\s*(.+?)\s*\|\s*(.+?)\s*\}\}/g, '<span class="fr"><span class="nu">$1</span><span>$2</span></span>');
+window.chHTML = chHTML;
 const view = document.getElementById('view'), panel = document.getElementById('panel');
 
 // 푼 결과는 기기에 먼저 남기고 서버로 보낸다(sync.js)
@@ -187,7 +190,7 @@ function problem(id){
       <span style="flex:1"></span>
       ${toolsHTML(id)}</div>
     <div class="stem x">${q['문제']}</div>
-    <div class="choices">${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${esc(c)}</span></div>`).join('')}</div>
+    <div class="choices">${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chHTML(c)}</span></div>`).join('')}</div>
     <div class="check" id="check"></div>
     <div class="after">
       <div class="result" id="result"></div>

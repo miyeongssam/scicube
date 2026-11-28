@@ -161,7 +161,7 @@ function wireItem(id, sheet){
   const tog = (k, btn) => { const s = loadSet(k); s.has(id) ? s.delete(id) : s.add(id); saveSet(k, s); btn.classList.toggle('on', s.has(id)); };
   document.getElementById('bmBtn').onclick = e => tog('sc.bm', e.currentTarget);
   document.getElementById('unsureBtn').onclick = e => tog('sc.unsure', e.currentTarget);
-  document.getElementById('memoBtn').onclick = () => (localStorage.getItem('sc.noteTab') === '필기' ? openInk(id) : openMemo(id));
+  document.getElementById('memoBtn').onclick = () => (INK_ON && localStorage.getItem('sc.noteTab') === '필기' ? openInk(id) : openMemo(id));
   document.getElementById('sheetBtn').onclick = sheet;
   document.getElementById('aiBtn').onclick = () => openAI(id);
   document.getElementById('commBtn').onclick = () => openComm(id);
@@ -299,7 +299,8 @@ function problem(id){
   if (inS){ wireSess(S); if (S.pAt){ view.querySelector('.stem').style.visibility = 'hidden'; view.querySelector('.choices').style.visibility = 'hidden'; } }
   crumbSet(inS ? S.title : UNAME(keyOf(q)));
   paint();
-  if (pendingMemo){ const pm = pendingMemo === '필기' ? '필기' : '메모'; pendingMemo = false; if (!pendingTab) pendingTab = pm; }
+  if (pendingTab === '필기' && !INK_ON) pendingTab = '메모';
+  if (pendingMemo){ const pm = INK_ON && pendingMemo === '필기' ? '필기' : '메모'; pendingMemo = false; if (!pendingTab) pendingTab = pm; }
   if (pendingTab){ const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t](); }
 }
 
@@ -324,7 +325,7 @@ function markIcons(){
 }
 function panelHead(tab){
   panelTab = tab;
-  const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
+  const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', INK_ON && !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
   return `<div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
     <span class="sp"></span><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
 }
@@ -477,10 +478,12 @@ function openSheet(){
 // 필기 노트(원장 11/29 시안 ⑧ · 「아이패드 · 갤럭시 펜으로 옆에 계산하고 풀이」): 펜(애플펜슬 · S펜) · 마우스로만 그어지고 손가락 · 손바닥은 안 그어짐
 // (「손가락으로도 쓰기」를 켜면 손가락도). 도구 = 펜 · 형광펜 · 지우개(닿은 획을 지움) · 색 3 · 굵기 2 · 되돌리기 · 다시 하기 · 모두 지우기.
 // 문항마다 이 기기에 저장(sc.ink.문항, 점은 화면 폭 기준 — 폭이 바뀌면 같은 비율로 늘이고 줄임). 기기 사이 동기화는 다음 단계
+// 원장 11/29 「필기 노트는 빼 · 필기 앱(노타빌리티 등)을 쓰면 됨 · 메모장만」(D-806): 스위치로 끔 — 코드는 남겨 두고 탭 · 필기장 · 동기화에서 빠짐
+const INK_ON = false;
 const INK_COLORS = [['검정', '#111111'], ['파랑', '#2F6BFF'], ['빨강', '#E5484D']];
 function inkKey(id){ return 'sc.ink.' + id; }
 function loadInk(id){ try { const v = JSON.parse(localStorage.getItem(inkKey(id)) || 'null'); return v && Array.isArray(v.s) ? v : {w: 0, s: []}; } catch(e){ return {w: 0, s: []}; } }
-function inkIds(){ return Q.filter(q => { try { const v = localStorage.getItem(inkKey(q.id)); return !!v && JSON.parse(v).s.length > 0; } catch(e){ return false; } }).map(q => q.id); }
+function inkIds(){ if (!INK_ON) return []; return Q.filter(q => { try { const v = localStorage.getItem(inkKey(q.id)); return !!v && JSON.parse(v).s.length > 0; } catch(e){ return false; } }).map(q => q.id); }
 function drawStrokes(ctx, strokes, k){
   strokes.forEach(st => { const p = st.p; if (!p || !p.length) return;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = st.c; ctx.fillStyle = st.c; ctx.globalAlpha = st.t === 'hl' ? 0.32 : 1;
@@ -937,7 +940,7 @@ function toolV(){
   // 칸마다 과학 앱의 그 화면으로 바로(원장 11/05 「타이머만 누르면 타이머로 딱 가야지」). 개념 수는 세어서
   const T = [['개념 카드', '#/목록/개념', `개념 ${Object.keys(C).length}장`], ['타이머', SCIENCE_APP + 'timer/', '최과학 과학 앱'], ['플래시카드', SCIENCE_APP + 'quiz/', '9,000장이 넘는 카드'], ['실험 앱', SCIENCE_APP, '중화 반응 · 단진동 등']];
   view.innerHTML = `<h1>공부 도구</h1><div class="g6">${T.map(([t, href, s]) => `<a class="ucard" href="${href}" ${href.startsWith('http') ? 'target="_blank" rel="noopener"' : ''}><b>${t}</b><small>${s}</small></a>`).join('')}</div>
-    <p class="exnote">문제 옆 「암기 메모」에 쓴 글은 마이 › 내 필기장에 모입니다.</p>`;
+    <p class="exnote">문제 옆 「암기 메모」에 쓴 글은 마이 › 내 메모장에 모입니다.</p>`;
 }
 
 // 마이: 나에 관한 것만 — 내 공부 기록 · 내 필기장 · 다시 볼 것 · 설정 · 계정(원장 11/29 시안 3판 ④). 앱 설치는 홈 맨 아래 한 줄로
@@ -954,8 +957,8 @@ function myV(sub){
     <div class="cards3 mytiles"><div class="card"><div class="sub">푼 문항</div><div class="exscore">${solvedQ}</div></div><div class="card"><div class="sub">정답률</div><div class="exscore">${pct(c, a)}</div></div><div class="card"><div class="sub">채점한 테스트</div><div class="exscore">${tests}</div></div></div>
     ${rows ? `<table class="extab"><thead><tr><th>과목</th><th>소단원</th><th>푼 횟수</th><th>정답률</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     <a class="myrow" href="#/오답노트/이력">문제풀이 이력<span>테스트마다 맞힘 · 틀림</span><b>›</b></a>
-    <h2 class="exh2">내 필기장</h2>
-    <a class="myrow" href="#/마이/필기장">필기 · 메모한 문항<span>${new Set(memoIds().concat(inkIds())).size}문항</span><b>›</b></a>
+    <h2 class="exh2">내 메모장</h2>
+    <a class="myrow" href="#/마이/필기장">메모한 문항<span>${new Set(memoIds().concat(inkIds())).size}문항</span><b>›</b></a>
     <h2 class="exh2">다시 볼 것</h2>
     <a class="myrow" href="#/오답노트/틀림">틀림 ${wrongIds(h).length} · 헷갈림 ${un.size} · 북마크 ${bm.size}<span>오답노트로</span><b>›</b></a>
     <h2 class="exh2">설정</h2>
@@ -979,14 +982,14 @@ function applyFs(){ const v = {'작게': '16px', '보통': '18px', '크게': '20
 try { applyFs(); } catch(e){}
 // 내 필기장(F16): 문제 옆 암기 메모(이 문항에 붙어 저장)를 단원별로 모아 본다. 누르면 그 문항이 메모와 함께 열림. 펜 필기는 필기 노트를 넣으면 여기에 함께
 function notebookV(){
-  document.body.classList.remove('done'); crumbSet('내 필기장');
+  document.body.classList.remove('done'); crumbSet('내 메모장');
   const memo = new Set(memoIds()), ink = new Set(inkIds()), ids = Q.map(q => q.id).filter(id => memo.has(id) || ink.has(id)), by = {};
   ids.forEach(id => { const k = keyOf(byId[id]); (by[k] = by[k] || []).push(id); });
   const txt = id => { try { return (localStorage.getItem('sc.memo.' + id) || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80); } catch(e){ return ''; } };
-  view.innerHTML = `<div class="excrumb"><a href="#/마이">마이</a> › <b>내 필기장</b></div><h1>내 필기장</h1>
-    <p class="exnote">문제 옆 「필기 노트」 · 「암기 메모」에 쓴 것이 문항마다 저장되어 여기 모여요. 줄을 누르면 그 문항이 필기와 함께 열려요.</p>
+  view.innerHTML = `<div class="excrumb"><a href="#/마이">마이</a> › <b>내 메모장</b></div><h1>내 메모장</h1>
+    <p class="exnote">문제 옆 「암기 메모」에 쓴 글이 문항마다 저장되어 여기 모여요. 줄을 누르면 그 문항이 메모와 함께 열려요. 손필기는 노타빌리티 · 굿노트 같은 필기 앱을 옆에 띄워 쓰세요.</p>
     ${ids.length ? Object.keys(by).map(k => `<h2 class="exh2">${esc(UNAME(k))}</h2><div class="rows">${by[k].map(id => `<a class="row nrow2" href="#/문항/${id}" data-nb="${ink.has(id) ? '필기' : '메모'}">${ink.has(id) ? `<canvas class="nthumb" data-ink="${id}" width="240" height="150"></canvas>` : '<span class="nthumb nmemo">메모</span>'}<span class="t">${esc(byId[id]['출처'])}<span class="pv">${[ink.has(id) ? '필기' : '', memo.has(id) ? esc(txt(id)) : ''].filter(Boolean).join(' · ')}</span></span><span class="mark">›</span></a>`).join('')}</div>`).join('')
-      : '<p class="exnote">아직 필기 · 메모한 문항이 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'}`;
+      : '<p class="exnote">아직 메모한 문항이 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'}`;
   view.querySelectorAll('canvas[data-ink]').forEach(c => { const d = loadInk(c.dataset.ink), x = c.getContext('2d'); if (!d.w) return;
     const ys = d.s.flatMap(st => st.p.map(p => p[1])), top = Math.max(0, Math.min(...ys) - 10), kk = 240 / d.w;
     x.save(); x.translate(0, -top * kk); drawStrokes(x, d.s, kk); x.restore(); });

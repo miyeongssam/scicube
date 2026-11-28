@@ -151,6 +151,16 @@ u{text-decoration-thickness:1px;text-underline-offset:0.28em}
 .ch:hover{border-color:var(--line-strong)}
 .ch .num{width:26px;height:26px;border:1px solid var(--line-strong);border-radius:50%;font-size:14px;display:grid;place-items:center;flex:none}
 .ch .txt{flex:1}
+.stem .chead{display:none}
+.chh{display:flex;align-items:center;gap:12px;padding:0 13px 0 17px;font-weight:600;word-break:keep-all}
+.chh .oxb,.chh .num{visibility:hidden;width:26px;flex:none}
+.chh .oxb{width:24px}
+.hapdap .chh .cx{display:none}
+.chh .txt{flex:1}
+.ch .cg,.chh .cg{display:grid;grid-template-columns:repeat(var(--n),1fr);text-align:center;word-break:keep-all}
+.ch .cg>span,.chh .cg>span{padding:0 6px}
+.ch .cg>span+span,.chh .cg>span+span{border-left:1px solid var(--line)}
+.chh .cg>span{padding-bottom:6px;border-bottom:2px solid var(--text)}
 /* ①~⑤만 있는 문제: 선지 앞 ○✕ 칸(보기와 같은 방식 — 처음 ○, 그다음 ○ ↔ ✕). 글자는 지우지 않는다. 고르기는 선지 글자를 누른다 */
 /* 합답형: <보기> 줄 아무 데나 누르면 오답 소거(줄 긋기), 선지에는 [오답] 단추 없음 */
 .bl{cursor:pointer;border-radius:6px;margin:0 -8px;padding:2px 8px}
@@ -317,9 +327,9 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=3"></script>
-<script src="exam.js?v=16"></script>
+<script src="exam.js?v=17"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=17"></script>
+<script src="boot.js?v=18"></script>
 
 </body>
 </html>

@@ -5,6 +5,12 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 // 선지 글: 카드의 분수 {{위 | 아래}}를 문제 글과 같은 분수 꼴로 그린다(선지는 글자 그대로라 「{{1 | 3}}」이 보이던 것 — 원장 2026-11-28 원본 대조)
 const chHTML = s => esc(s).replace(/\{\{\s*(.+?)\s*\|\s*(.+?)\s*\}\}/g, '<span class="fr"><span class="nu">$1</span><span>$2</span></span>');
 window.chHTML = chHTML;
+// 표 꼴 선지(원장 11/28 E1 목업 OK): 문제 글 끝 숨은 <div class="chead">(가)|(나)|(다)</div>가 있으면 선지 「ㄱ | ㄴ | ㄷ」을 칸 맞춰 그리고 위에 머리 줄 하나
+const chHead = stem => { const m = /<div class="chead">(.*?)<\/div>/.exec(stem || ''); return m ? m[1].split('|') : null; };
+const chCells = s => { const keep = []; const t = s.replace(/\{\{.+?\}\}/g, m => '@@' + (keep.push(m) - 1) + '@@'); return t.split(/\s\|\s/).map(x => x.replace(/@@(\d+)@@/g, (_, i) => keep[+i]).trim()); };
+const chRow = (c, head) => head ? `<span class="cg" style="--n:${head.length}">${chCells(c).map(x => `<span>${chHTML(x)}</span>`).join('')}</span>` : chHTML(c);
+const chHeadHTML = (head, ox) => head ? `<div class="chh" aria-hidden="true">${ox ? '<span class="oxb cx"></span>' : ''}<span class="num"></span><span class="txt"><span class="cg" style="--n:${head.length}">${head.map(x => `<span>${x}</span>`).join('')}</span></span></div>` : '';
+window.chHead = chHead; window.chRow = chRow; window.chHeadHTML = chHeadHTML;
 const view = document.getElementById('view'), panel = document.getElementById('panel');
 
 // 푼 결과는 기기에 먼저 남기고 서버로 보낸다(sync.js)
@@ -190,7 +196,7 @@ function problem(id){
       <span style="flex:1"></span>
       ${toolsHTML(id)}</div>
     <div class="stem x">${q['문제']}</div>
-    <div class="choices">${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chHTML(c)}</span></div>`).join('')}</div>
+    <div class="choices">${chHeadHTML(chHead(q['문제']), true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span></div>`).join('')}</div>
     <div class="check" id="check"></div>
     <div class="after">
       <div class="result" id="result"></div>

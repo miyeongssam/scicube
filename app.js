@@ -763,10 +763,10 @@ function sideNav(){
   const subj = [['수능 통합과학', 'IS1'], ['물리', 'PH2'], ['화학', 'CH2'], ['생명', 'BI2']];
   const curS = (h.match(/^#\/과목\/([^/]+)/) || [])[1];
   const grp = curS && SUBJ[curS] ? SUBJ[curS].group : '';
-  const gi = h.startsWith('#/과목/IS1/기출');
+  const gi = h.startsWith('#/기출');
   const item = ([t, href]) => `<a class="si ${on(href) && !(href === '#/마이' && h.startsWith('#/마이/필기장')) ? 'on' : ''}" href="${href}">${t}${t === '받은 시험' ? '<b class="sbadge" id="sideExam"></b>' : ''}</a>`;
   nav.innerHTML = `<div class="sh">과목</div>` + subj.map(([t, c]) => `<a class="si ${!gi && curS && (curS === c || (grp && grp === (SUBJ[c] || {}).group && c !== 'IS1')) ? 'on' : ''}" href="#/과목/${c}">${t}</a>`).join('')
-    + `<a class="si ${gi ? 'on' : ''}" href="#/과목/IS1/기출">기출 모의고사</a>`
+    + `<a class="si ${gi ? 'on' : ''}" href="#/기출">기출 모의고사</a>`
     + `<div class="sh">내 공부</div>` + SIDE_MINE.map(item).join('') + `<div class="sh">그 밖</div>` + SIDE_ETC.map(item).join('');
 }
 // 시험 목록은 1분 동안 기억해 화면을 옮길 때마다 서버를 부르지 않는다(검토 L11). 시험을 시작 · 멈춤 · 제출하면 exam.js 가 지운다
@@ -822,7 +822,9 @@ function subjectV(code, tab, arg){
   const S0 = SUBJ[code] || SUBJ.IS1; code = S0.code; tab = tab || '단원';
   document.body.classList.remove('done'); crumbSet(S0.name);
   const sibs = S0.group === '통합' ? [] : UNITS.filter(s => s.group === S0.group);
-  const tabs = [['단원', '단원별로 풀기'], ['기출', '기출 모의고사'], ['평가', '학원 모의평가'], ['개념', '개념 카드'], ['영상', '개념 영상']].concat(window.scIsAdmin ? [['학교', '학교 기출 · 관리자만']] : []);
+  // 기출 모의고사는 따로 한 페이지(#/기출 · D-809) — 수능 통합과학 탭은 그 페이지를 통합과학 칩으로 열고, 새 과목(물리 · 화학 · 생명)은 모의고사가 없어 탭을 뺌
+  if (tab === '기출'){ location.replace(code === 'IS1' ? '#/기출/통합과학' : '#/과목/' + code); return; }
+  const tabs = [['단원', '단원별로 풀기']].concat(code === 'IS1' ? [['기출', '기출 모의고사']] : []).concat([['평가', '학원 모의평가'], ['개념', '개념 카드'], ['영상', '개념 영상']]).concat(window.scIsAdmin ? [['학교', '학교 기출 · 관리자만']] : []);
   const head = `${sibs.length ? `<div class="chips" style="margin-bottom:8px">${sibs.map(s => `<a class="chip ${s.code === code ? 'on' : ''}" href="#/과목/${s.code}">${esc(s.name)}</a>`).join('')}</div>` : ''}
     <h1>${esc(S0.name)}</h1><div class="menu">${tabs.map(([k, t]) => `<a class="${k === tab ? 'on' : ''}" href="#/과목/${code}/${k}">${t}</a>`).join('')}</div>`;
   if (tab === '단원') return unitPick(S0, head, arg);
@@ -915,6 +917,9 @@ function noteV(tab){
 // 문제풀이 이력: 내가 만든 테스트 · 오늘의 문항 · 오답노트 묶음(이 기기) + 받은 시험(서버) 한 목록. 새것이 위
 function histV(menu){
   const res = loadRes(), pick = loadPick();
+  // 기출 모의고사 풀이(D-809) — 한 줄 = 그 회차 채점 한 번
+  const pastRows = loadTests().filter(t => t.past && t.status === '끝').map(t => ({at: t.end || t.at, kind: '기출 모의고사', name: t.title, okTxt: t.score || '', bad: Object.values(t.ans || {}).filter(a => !a.ok).length + Math.max(0, (t.n || 0) - Object.keys(t.ans || {}).length),
+    btns: `<a class="btn btn-s" href="#/기출/풀기/${t.past}" data-show="${t.id}">답안지 보기</a>`}));
   const local = loadTests().filter(t => (t.ids || []).some(id => byId[id])).map(t => {
     const ids = t.ids.filter(id => byId[id]), ans = t.ans || {};
     if (t.status !== '끝'){ const got = ids.filter(id => res[id] || (pick[id] || {}).sel).length;
@@ -932,13 +937,14 @@ function histV(menu){
     view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.go); if (t) startSess(t.title, t.ids, false, true, t.id); });
     view.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.new); if (t) startSess(t.title, t.ids.filter(id => byId[id]), false); });
     view.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const s2 = (examCache || []).find(x => x.id === b.dataset.ex); if (s2) window.scExamGo(s2); });
+    view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
   };
-  draw(local.slice());
+  draw(local.concat(pastRows));
   examList().then(data => {
     const ex = [];
     data.forEach(s2 => { const tr = s2.tries || []; tr.forEach((t, k) => ex.push({at: t.at, kind: '받은 시험', name: `${s2.name} · ${t.try}회`, okTxt: `${t.correct} / ${t.count}`, bad: t.count - t.correct,
       btns: `<a class="btn btn-s" href="#/시험/${esc(s2.id)}/답안지">답안지 보기</a>${k === tr.length - 1 && s2.open ? ` <button class="btn btn-s" data-ex="${esc(s2.id)}">새로 풀기</button>` : ''}`})); });
-    if (ex.length && decodeURIComponent(location.hash).match(/^#\/오답노트(\/이력)?$/)) draw(local.concat(ex));
+    if (ex.length && decodeURIComponent(location.hash).match(/^#\/오답노트(\/이력)?$/)) draw(local.concat(pastRows, ex));
   }).catch(() => {});
 }
 
@@ -1103,6 +1109,7 @@ function route(){
     else if (kind === '도구') toolV();
     else if (kind === '마이') myV(arg);
     else if (kind === '테스트') testV(arg);
+    else if (kind === '기출' && window.scPast) window.scPast(p);
     else homeV();
   } catch (err) {
     view.innerHTML = `<h1>화면을 그리지 못했습니다</h1><p class="sub">이 화면을 찍어 원장님께 보내 주세요.</p><pre style="white-space:pre-wrap;font-size:13px;background:var(--soft);padding:12px;border-radius:8px">${esc(h)}\n${esc(err && (err.stack || err.message) || err)}\n${esc(navigator.userAgent)}</pre>`;

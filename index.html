@@ -32,6 +32,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;paddin
 .ibtn{width:44px;height:44px;border:1px solid var(--line);border-radius:50%;display:inline-grid;place-items:center;color:#444;flex:none}   /* ← · 집 — 이름 없이 아이콘만(원장 11/10, 학원 앱과 같게) */
 .top .in{gap:8px}.top .logo{margin-left:8px}   /* ‹ 뒤로 — 설치한 앱엔 브라우저 뒤로 단추가 없다(원장 11/05) */
 body.athome .backb,.gate-on .backb{display:none}
+.top .homeb{margin-left:auto}   /* 원장 11/29(D-808): 뒤로는 맨 왼쪽, 홈은 맨 오른쪽 · 로그아웃은 마이 맨 아래 */
 
 /* 본문 + 오른쪽 패널 */
 .layout{display:flex;align-items:flex-start}
@@ -272,8 +273,15 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .dot{position:relative}
 .dot.pen::after{content:'';position:absolute;inset:-5px;border:2.5px solid #E5484D;border-radius:50%;pointer-events:none}
 .sheet.pen4 .srow{padding:8px;gap:9px}
-.sheetgo.top{margin:0 0 8px;padding:0 0 10px;border-top:0;border-bottom:1px solid var(--line);gap:10px}
+.sheetgo.st{margin:0 0 8px;padding:0 0 10px;border-top:0;border-bottom:1px solid var(--line);gap:10px}
 .penscore{font-family:'Segoe Script','Malgun Gothic',cursive;color:#E5484D;font-weight:700}
+.nbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}
+.nbbar input{flex:1 1 260px;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;font-size:15px}
+.nbtag{border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer}.nbtag.on{background:#E3EBFF;border-color:var(--primary);color:var(--primary);font-weight:600}
+.nbcard{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;color:var(--text)}.nbcard:hover{border-color:var(--primary)}
+.nbh{display:flex;align-items:baseline;gap:8px}.nbh b{font-size:16px}.nbh .sub{margin-left:auto;white-space:nowrap}
+.nbp{color:#444;margin-top:4px;font-size:14px;line-height:1.55}.nbm{color:var(--sub);font-size:13px;margin-top:6px}
+.nbcard mark{background:#FFF3A3;padding:0 1px}
 .sheetgo .penscore{font-size:20px;margin-left:auto}
 .hist td{font-size:14px;vertical-align:middle}.hist td.bad{color:var(--danger);font-weight:700}.hist .btn{white-space:nowrap}
 .kd{font-size:12px;border-radius:5px;padding:1px 7px;background:#F1F2F4;color:#555;white-space:nowrap}.kd.t{background:#EEF3FF;color:var(--primary)}.kd.e{background:#F3EEFF;color:#6B4EFF}
@@ -347,7 +355,7 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 </style>
 </head>
 <body class="athome">
-<div class="top"><div class="in"><button class="ibtn backb" id="backB" title="뒤로" aria-label="뒤로" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><a class="ibtn backb" href="#/" title="홈" aria-label="홈"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></a><a class="logo" href="#/">사이큐브</a><span class="crumb"></span></div></div>
+<div class="top"><div class="in"><button class="ibtn backb" id="backB" title="뒤로" aria-label="뒤로" onclick="history.back()"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><a class="logo" href="#/">사이큐브</a><span class="crumb"></span><a class="ibtn backb homeb" id="homeB" href="#/" title="홈" aria-label="홈"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg></a></div></div>
 <div class="layout">
   <div class="main"><div class="wrap" id="view"></div></div>
   <aside class="panel" id="panel"></aside>
@@ -355,10 +363,10 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <div id="gate" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
-<script src="sync.js?v=4"></script>
+<script src="sync.js?v=5"></script>
 <script src="exam.js?v=19"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=23"></script>
+<script src="boot.js?v=24"></script>
 
 </body>
 </html>

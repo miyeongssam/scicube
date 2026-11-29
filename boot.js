@@ -189,20 +189,17 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=19';
+  s.src = 'app.js?v=20';
   window.scIsAdmin = isAdmin;
   document.body.appendChild(s);
-  const top = document.querySelector('.top .in');
+  const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');
   if (isAdmin) {
     const ad = document.createElement('button');
     ad.textContent = '관리'; ad.className = 'btn btn-s'; ad.style.marginLeft = 'auto';
     ad.onclick = () => adminScreen();
-    top.appendChild(ad);
+    if (homeB) { top.insertBefore(ad, homeB); homeB.style.marginLeft = '8px'; } else top.appendChild(ad);
   }
-  const out = document.createElement('button');
-  out.textContent = '로그아웃'; out.className = 'btn btn-s'; out.style.marginLeft = isAdmin ? '8px' : 'auto';
-  out.onclick = async () => { if (window.scExamGuard && !window.scExamGuard('#/')) return; await sb.auth.signOut(); location.reload(); };   // 시험 중이면 멈춰 두거나 묻는다(검토 L2)
-  top.appendChild(out);
+  // 로그아웃은 머리 줄에서 뺌 — 마이 맨 아래 계정 칸(원장 11/29 · D-808)
 }
 
 async function main() {

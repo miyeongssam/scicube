@@ -53,7 +53,7 @@ window.scSync = (function () {
   async function pull() {
     const [rows, ms, notes] = await Promise.all([
       all('attempts', 'question_id,picked,correct,seconds,marks,client_id,solved_at,set_id', 'solved_at'),
-      all('user_marks', 'question_id,kind'), all('user_notes', 'question_id,html')]);
+      all('user_marks', 'question_id,kind'), all('user_notes', 'question_id,html,updated_at')]);
     // 시험 풀이는 시험 화면에서만 본다. 연습 풀이만 문제 화면에 되살린다. 시험 풀이는 오답노트 · 정답률용으로 따로 둔다
     putExam(rows);
     const practice = rows.filter(r => !r.set_id);
@@ -74,7 +74,9 @@ window.scSync = (function () {
       marks[k] = new Set(ms.filter(m => m.kind === KIND[k]).map(m => m.question_id));
       put(k, [...marks[k]]);
     });
-    notes.forEach(n => { try { localStorage.setItem('sc.memo.' + n.question_id, n.html); } catch (e) {} });
+    const mAt = get('sc.memoAt', {});
+    notes.forEach(n => { try { localStorage.setItem('sc.memo.' + n.question_id, n.html); if (n.updated_at && !(mAt[n.question_id] > n.updated_at)) mAt[n.question_id] = n.updated_at; } catch (e) {} });
+    put('sc.memoAt', mAt);   // 내 메모장 날짜 · 새것이 위(D-808)
   }
 
   // 내가 푼 테스트(sc.tests) · 필기 노트(sc.ink.문항)도 계정마다(원장 11/29 「기기 동기화도 해」 · D-804)

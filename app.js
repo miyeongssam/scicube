@@ -453,25 +453,32 @@ function openComm(id){
   };
 }
 
+// 답안지 한 줄(4판 · 원장 11/29 · D-807): 선생님 빨간 펜 채점. 고른 답 = 검정(mine), 채점되면 번호에 ○(맞음) · 빗금(틀림 · 안 고름) + 정답에 빨간 동그라미(pen)
+function penRow(n, sel, ans, graded, ok){
+  const dots = [1, 2, 3, 4, 5].map(k => `<span class="dot${k === sel ? ' mine' : ''}${graded && !ok && k === ans ? ' pen' : ''}">${k}</span>`).join('');
+  return `<span class="sn${graded ? (ok ? ' g-o' : ' g-x') : ''}">${n}</span>${dots}`;
+}
 // 답안지: 17문항 번호마다 내가 고른 답 · 정답 · 잘 모르는 문제(?)를 한눈에, 누르면 그 문제로
 // 범위: 풀기 묶음 안이면 그 묶음, 밖이면 지금 문항의 소단원(검토 L6)
 function openSheet(){
   const res = loadRes(), pick = loadPick(), un = loadSet('sc.unsure'), cur = curQ();
-  const S = sess(), cq = byId[cur];
-  const L = S && S.ids.includes(cur) ? S.ids.map(x => byId[x]).filter(Boolean) : cq ? Q.filter(x => keyOf(x) === keyOf(cq)) : Q;
-  panel.innerHTML = panelHead('답안지') + `<div class="sheet">` + L.map((q, i) => {
+  const S = sess(), cq = byId[cur], inS = !!(S && S.ids.includes(cur));
+  const L = inS ? S.ids.map(x => byId[x]).filter(Boolean) : cq ? Q.filter(x => keyOf(x) === keyOf(cq)) : Q;
+  const nPick = L.filter(q => res[q.id] || (pick[q.id] || {}).sel).length, nOk = L.filter(q => res[q.id] && res[q.id].ok).length, nDone = L.filter(q => res[q.id]).length;
+  // 4판(원장 11/29 · D-807): 채점하기는 늘 맨 위 — 단원을 넘겨 보다가 고른 답도 채점됨(「제출하기가 어디 있어」)
+  const head = inS && S.review ? '' : `<div class="sheetgo top"><span class="sub">고름 ${nPick} / ${L.length}</span>${nDone ? `<span class="penscore">${nOk} / ${nDone}</span>` : '<span class="sp" style="flex:1"></span>'}<a class="btn btn-p" href="javascript:void 0" id="sheetGrade">채점하기</a></div>`;
+  panel.innerHTML = panelHead('답안지') + head + `<div class="sheet pen4">` + L.map((q, i) => {
     const r = res[q.id], my = r ? r.sel : (pick[q.id] || {}).sel;
-    const dots = [1, 2, 3, 4, 5].map(k => {
-      let c = '';
-      if (r) c = k === q['정답'] ? (k === my ? 'ok' : 'ans') : (k === my ? 'bad' : '');   // 정답 확인 뒤
-      else if (k === my) c = 'mine';                                                      // 정답 확인 전: 고른 답만
-      return `<span class="dot ${c}">${k}</span>`;
-    }).join('');
-    const mark = r ? `<span class="sr ${r.ok ? 'o' : 'x'}">${r.ok ? '○' : '✕'}</span>` : `<span class="sr"></span>`;
-    return `<a class="srow ${q.id === cur ? 'cur' : ''}" href="#/문항/${q.id}"><span class="sn">${i + 1}</span>${mark}${dots}<span class="sq">${un.has(q.id) ? '?' : ''}</span></a>`;
-  }).join('') + `</div><div class="legend"><span><span class="dot mine"></span> 고른 답(정답 확인 전)</span><span><span class="dot ok"></span> 내가 고른 답(맞음)</span>
-    <span><span class="dot bad"></span> 내가 고른 답(틀림)</span><span><span class="dot ans"></span> 정답</span><span><b class="sq">?</b> 잘 모르는 문제</span></div>`
-    + (S && S.ids.includes(cur) && !S.review ? `<div class="sheetgo"><span class="sub">고름 ${L.filter(q => res[q.id] || (pick[q.id] || {}).sel).length} / ${L.length}</span><a class="btn btn-p" href="#/풀기/끝">채점하기</a></div>` : '');
+    return `<a class="srow ${q.id === cur ? 'cur' : ''}" href="#/문항/${q.id}">${penRow(i + 1, my, q['정답'], !!r, !!(r && r.ok))}<span class="sq">${un.has(q.id) ? '?' : ''}</span></a>`;
+  }).join('') + `</div>`;
+  const g = document.getElementById('sheetGrade');
+  if (g) g.onclick = () => {
+    if (inS){ location.hash = '#/풀기/끝'; return; }
+    const ids = L.map(q => q.id), title = `${cq ? UNAME(keyOf(cq)) : '문항'} · 단원 풀기`, tid = newTid();
+    putTest({id: tid, title, ids, kind: testKind(title), status: '진행'});
+    saveSess({title, ids, tid, t0: Date.now(), mins: 0, paused: 0, pAt: null, day: today()});
+    location.hash = '#/풀기/끝';
+  };
   wirePanel();
 }
 
@@ -702,18 +709,15 @@ function testV(tid){
   const ids = t.ids.filter(id => byId[id]), ans = t.ans || {};
   const ok = ids.filter(id => ans[id] && ans[id].ok), bad = ids.filter(id => ans[id] && !ans[id].ok), un = ids.filter(id => !ans[id]);
   const day = new Date(t.end || t.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric', weekday: 'short'});
-  const sheet = ids.map((id, i) => { const q = byId[id], a = ans[id];
-    const dots = [1, 2, 3, 4, 5].map(k => `<span class="dot ${a ? (k === q['정답'] ? (k === a.sel ? 'ok' : 'ans') : (k === a.sel ? 'bad' : '')) : (k === q['정답'] ? 'ans' : '')}">${k}</span>`).join('');
-    const mark = a ? `<span class="sr ${a.ok ? 'o' : 'x'}">${a.ok ? '○' : '✕'}</span>` : '<span class="sr u">–</span>';
-    return `<a class="srow ${a && !a.ok ? 'wrong' : ''}" href="javascript:void 0" data-q="${id}"><span class="sn">${i + 1}</span>${mark}${dots}</a>`; }).join('');
+  const sheet = ids.map((id, i) => { const q = byId[id], a = ans[id];   // 4판: 끝난 테스트 — 안 고른 문항도 빗금 + 정답 동그라미
+    return `<a class="srow" href="javascript:void 0" data-q="${id}">${penRow(i + 1, a ? a.sel : 0, q['정답'], true, !!(a && a.ok))}</a>`; }).join('');
   view.innerHTML = t.status !== '끝'
     ? `<div class="omrpage"><div class="excrumb"><a href="#/오답노트">문제풀이 이력</a> › <b>${esc(t.title)}</b></div><p>아직 채점하지 않은 테스트예요.</p><button class="btn btn-p" id="tGo">이어 풀기</button></div>`
     : `<div class="omrpage"><div class="excrumb"><a href="#/오답노트">문제풀이 이력</a> › <b>${esc(t.title)}</b></div>
-      <div class="exres"><div class="excard"><div class="sub">${esc(t.kind || testKind(t.title))} · ${day}</div><div class="exscore">${ok.length} / ${ids.length}</div>
+      <div class="exres"><div class="excard"><div class="sub">${esc(t.kind || testKind(t.title))} · ${day}</div><div class="exscore penscore">${ok.length} / ${ids.length}</div>
           <div class="sub">맞힘 ${ok.length} · 틀림 <b style="color:var(--danger)">${bad.length}</b> · 안 고름 ${un.length}</div>
           ${bad.length + un.length ? '<button class="btn btn-p" id="tBad">틀린 것 · 안 고른 것 다시 풀기</button>' : ''}<button class="btn btn-s" id="tNew">새로 풀기</button></div>
-        <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항과 해설</div><div class="sheet">${sheet}</div>
-          <div class="legend"><span><span class="dot ok"></span> 맞힌 내 답</span><span><span class="dot bad"></span> 틀리게 고른 답</span><span><span class="dot ans"></span> 정답</span></div></div></div></div>`;
+        <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항과 해설</div><div class="sheet pen4">${sheet}</div></div></div></div>`;
   const go = document.getElementById('tGo'); if (go) go.onclick = () => startSess(t.title, t.ids, false, true, t.id);
   const b = document.getElementById('tBad'); if (b) b.onclick = () => startSess(t.title.replace(/ · 다시$/, '') + ' · 다시', bad.concat(un), false);
   const n = document.getElementById('tNew'); if (n) n.onclick = () => startSess(t.title, ids, false);

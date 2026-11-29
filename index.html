@@ -265,6 +265,16 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .qfoot{display:flex;align-items:center;gap:8px;margin-top:16px}.qfoot .sp{flex:1}.qchk{display:inline-flex;gap:8px}
 .sheetgo{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .srow.wrong{background:#FFF5F6}.sr.u{color:var(--line-strong)}
+/* 답안지 4판(원장 11/29 · D-807): 선생님 빨간 펜 채점 — 맞으면 번호에 ○, 틀리거나 안 고르면 번호에 빗금 + 정답에 빨간 동그라미, 고른 답은 OMR처럼 검정 */
+.srow .sn{position:relative;text-align:center;flex:none}
+.sn.g-o::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:26px;transform:translate(-50%,-50%);border:2.5px solid #E5484D;border-radius:50%;pointer-events:none}
+.sn.g-x::after{content:'';position:absolute;left:50%;top:50%;width:30px;height:3px;background:#E5484D;transform:translate(-50%,-50%) rotate(-50deg);border-radius:2px;pointer-events:none}
+.dot{position:relative}
+.dot.pen::after{content:'';position:absolute;inset:-5px;border:2.5px solid #E5484D;border-radius:50%;pointer-events:none}
+.sheet.pen4 .srow{padding:8px;gap:9px}
+.sheetgo.top{margin:0 0 8px;padding:0 0 10px;border-top:0;border-bottom:1px solid var(--line);gap:10px}
+.penscore{font-family:'Segoe Script','Malgun Gothic',cursive;color:#E5484D;font-weight:700}
+.sheetgo .penscore{font-size:20px;margin-left:auto}
 .hist td{font-size:14px;vertical-align:middle}.hist td.bad{color:var(--danger);font-weight:700}.hist .btn{white-space:nowrap}
 .kd{font-size:12px;border-radius:5px;padding:1px 7px;background:#F1F2F4;color:#555;white-space:nowrap}.kd.t{background:#EEF3FF;color:var(--primary)}.kd.e{background:#F3EEFF;color:#6B4EFF}
 .myhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.mytiles .card{padding:10px 14px}
@@ -346,9 +356,9 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=4"></script>
-<script src="exam.js?v=18"></script>
+<script src="exam.js?v=19"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=22"></script>
+<script src="boot.js?v=23"></script>
 
 </body>
 </html>

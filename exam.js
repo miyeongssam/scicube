@@ -313,14 +313,12 @@
   }
 
   // 내 답안지: 번호 · ○✕ · ①~⑤ 를 한 줄로 아래로(토막 내지 않음). 파랑 채움 = 맞힌 답, 빨강 = 틀리게 고른 답, 파랑 테두리 = 정답. 줄을 누르면 그 문항 복습
-  const omrHTML = (r, id, cur) => `<div class="sheet">${r.items.map(x => {
+  // 4판(원장 11/29 · D-807): 선생님 빨간 펜 채점 — 맞으면 번호에 ○, 틀리거나 안 쓰면 번호에 빗금 + 정답에 빨간 동그라미, 고른 답은 검정
+  const omrHTML = (r, id, cur) => `<div class="sheet pen4">${r.items.map(x => {
       const n = (x.choices || []).length || 5;
-      const dots = Array.from({ length: n }, (_, j) => j + 1).map(k => `<span class="dot ${k === x.picked ? (x.ok ? 'ok' : 'bad') : k === x.answer ? 'ans' : ''}">${k}</span>`).join('');
-      // 답을 안 쓴 문항은 ✕ 대신 회색 「—」(검토 B2)
-      const mark = x.picked ? `<span class="sr ${x.ok ? 'o' : 'x'}">${x.ok ? '○' : '✕'}</span>` : '<span class="sr" style="color:var(--sub)">—</span>';
-      return `<a class="srow ${String(x.no) === String(cur) ? 'cur' : ''}" href="#/시험/${e(id)}/답안지/${x.no}"><span class="sn">${x.no}</span>${mark}${dots}</a>`;
-    }).join('')}</div>
-    <div class="legend"><span><span class="dot ok"></span> 내가 고른 답(맞음)</span><span><span class="dot bad"></span> 내가 고른 답(틀림)</span><span><span class="dot ans"></span> 정답</span></div>`;
+      const dots = Array.from({ length: n }, (_, j) => j + 1).map(k => `<span class="dot ${k === x.picked ? 'mine' : ''} ${!x.ok && k === x.answer ? 'pen' : ''}">${k}</span>`).join('');
+      return `<a class="srow ${String(x.no) === String(cur) ? 'cur' : ''}" href="#/시험/${e(id)}/답안지/${x.no}"><span class="sn ${x.ok ? 'g-o' : 'g-x'}">${x.no}</span>${dots}</a>`;
+    }).join('')}</div>`;
 
   // 제출 직후 · 답안지 화면: 왼쪽 점수 · 맞힌 수 · 걸린 시간 · [복습하기] [시험 목록], 오른쪽 내 답안지
   async function review(id) {

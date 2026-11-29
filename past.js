@@ -87,13 +87,16 @@
     });
     return pdfjsP;
   }
+  // 한글 시험지는 글꼴 지도(cMap) · 기본 글꼴을 함께 줘야 글자가 바르게 그려진다(원장 11/29 「이거 어떻게 읽어」) · 확대해도 또렷하게 화면의 3배로 그림
+  const PDFJS_BASE = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';
   async function renderPdf(url, box) {
-    const lib = await pdfjs(), doc = await lib.getDocument(url).promise;
+    const lib = await pdfjs();
+    const doc = await lib.getDocument({ url, cMapUrl: PDFJS_BASE + 'cmaps/', cMapPacked: true, standardFontDataUrl: PDFJS_BASE + 'standard_fonts/' }).promise;
     box.innerHTML = '';
-    const W = box.clientWidth || 700, dpr = window.devicePixelRatio || 1;
+    const W = box.clientWidth || 700, dpr = window.devicePixelRatio || 1, q = Math.min(3, Math.max(2, dpr * 1.5));
     for (let i = 1; i <= doc.numPages; i++) {
-      const pg = await doc.getPage(i), vp0 = pg.getViewport({ scale: 1 }), sc = W / vp0.width, vp = pg.getViewport({ scale: sc * dpr });
-      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.style.width = '100%'; c.className = 'ppage';
+      const pg = await doc.getPage(i), vp0 = pg.getViewport({ scale: 1 }), sc = W / vp0.width, vp = pg.getViewport({ scale: sc * q });
+      const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height; c.className = 'ppage';
       box.appendChild(c);
       await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     }
@@ -107,8 +110,10 @@
     const last = pastTests(id).slice(-1)[0];
     let graded = !!(last && sessionStorage.getItem('sc.pastShow') === last.id);
     let picks = graded ? Object.fromEntries(Object.entries(last.ans || {}).map(([k, v]) => [k, v.sel])) : loadPicks(id);
-    V.innerHTML = `<div class="excrumb"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b></div>
-      <div class="psolve"><div class="ppdf" id="pPdf"><p class="exnote">시험지를 불러오는 중…</p></div>
+    const zoom = () => +(localStorage.getItem('sc.pastZoom') || 100);
+    V.innerHTML = `<div class="excrumb big"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b>
+        <span class="pzoom"><button class="btn btn-s" data-z="-">－</button><span id="pZv">${zoom()}%</span><button class="btn btn-s" data-z="+">＋</button></span></div>
+      <div class="psolve"><div class="ppdf" id="pPdf" style="--pz:${zoom()}%"><p class="exnote">시험지를 불러오는 중…</p></div>
         <aside class="pomr" id="pOmr"></aside></div>`;
     const omr = () => {
       const box = document.getElementById('pOmr'); if (!box) return;
@@ -136,6 +141,9 @@
       const pa = document.getElementById('pA'); if (pa) pa.onclick = () => window.scPastOpen(r.a_file);
     };
     omr();
+    V.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {   // 시험지 크게 · 작게(100~250%, 25%씩) — 넘치면 시험지 칸 안에서 옆으로 밀어 봄
+      const z = Math.min(250, Math.max(100, zoom() + (b.dataset.z === '+' ? 25 : -25)));
+      localStorage.setItem('sc.pastZoom', z); document.getElementById('pPdf').style.setProperty('--pz', z + '%'); document.getElementById('pZv').textContent = z + '%'; });
     try { await renderPdf(await signed(r.q_file), document.getElementById('pPdf')); }
     catch (e) { const b = document.getElementById('pPdf'); if (b) b.innerHTML = '<p class="exnote">시험지 파일이 아직 올라가지 않았어요. 올라가면 여기에 보여요.</p>'; }
   }

@@ -1091,9 +1091,11 @@ function route(){
   const p = h.split('/'), kind = p[1], arg = p[2];
   document.body.classList.toggle('athome', !kind);
   // 화면이 바뀌면 패널은 닫는다. 단 문항 → 문항으로 넘길 때 열어 둔 메모 · 답안지 · 커뮤니티 · AI 창은 그대로 둔다(원장 11/29 F6)
-  const keepTab = kind === '문항' && lastKind === '문항' && document.body.classList.contains('panel-open') && ['메모', '필기', '답안지', '커뮤니티', 'AI'].includes(panelTab) ? panelTab : '';
+  // 받은 시험 복습(#/시험/…/답안지/번호)에서 문항을 넘길 때도 창 유지(원장 11/29 · D-810)
+  const rv = /^\/시험\/[^/]+\/답안지\/\d+$/.test(h), kindK = rv ? '복습' : kind;
+  const keepTab = (kindK === '문항' || kindK === '복습') && lastKind === kindK && document.body.classList.contains('panel-open') && ['메모', '필기', '답안지', '커뮤니티', 'AI'].includes(panelTab) ? panelTab : '';
   if (keepTab) pendingTab = keepTab; else { pendingTab = ''; closePanel(); }
-  lastKind = kind;
+  lastKind = kindK;
   if (kind !== '문항' && kind !== '풀기'){ const S9 = sess(); if (S9 && S9.review) saveSess(null); }   // 답안지에서 문항 보러 간 묶음은 문항 밖으로 나가면 끝
   window.scExamStop(); clearInterval(sesClock); wake(false);
   // 화면을 그리다 오류가 나면 빈 화면 대신 오류 글을 보인다(원장 11/04 갤럭시에서 빈 화면 — 원인 찾기용)
@@ -1117,7 +1119,9 @@ function route(){
   window.scrollTo(0, 0);
   examCount().then(l => { const b = document.getElementById('sideExam'); if (b) b.textContent = l.length || ''; });
 }
-window.scUI = { ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
+// 복습 화면이 다 그려진 뒤 열어 둘 창(메모 · 답안지 · 커뮤니티 · AI)을 다시 연다
+function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t]?.(); }
+window.scUI = { reopenPending, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
   toolsHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };
 window.addEventListener('hashchange', route);

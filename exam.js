@@ -104,7 +104,7 @@
       const rows = [...hist].sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * d || (a.no - b.no) * -1; });
       document.getElementById('exHist').innerHTML = `<table class="extab"><thead><tr>${COLS.map(([c, t]) => `<th data-k="${c}">${t}${c === k ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead><tbody>
         ${rows.map(r => `<tr><td>${r.no}</td><td>${e(r.name)}</td><td><b>${r.score}점</b></td><td>${mmss(r.secs)}${r.pauses ? `<div class="exnote">멈춤 ${r.pauses}번</div>` : ''}</td><td>${r.correct}/${r.count}</td><td>${r.try}회</td><td>${day(r.at)}</td>
-          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지/1" data-rv="${e(r.id)}" data-t="${r.try}">답안지 보기</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">새로 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지" data-rv="${e(r.id)}" data-t="${r.try}">답안지 보기</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">새로 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
       document.querySelectorAll('#exHist th[data-k]').forEach(h => h.onclick = () => {
         sortBy = sortBy.k === h.dataset.k ? { k: h.dataset.k, d: -sortBy.d } : { k: h.dataset.k, d: h.dataset.k === 'name' ? 1 : -1 };
         try { sessionStorage.setItem(SKEY, JSON.stringify(sortBy)); } catch (x) {}
@@ -334,7 +334,7 @@
     v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="#/시험">시험 목록</a> › <b>${e(r.name)}</b> › ${r.try}회 풀이</div>
       <div class="exres"><div class="excard"><div class="sub">${r.try}회 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
-          <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">답안지 보기</a></div>
+          <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">시험지 보기</a></div>
         <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항 복습</div>${omrHTML(r, id)}</div></div></div>`;
     document.getElementById('exAll').onclick = () => setWrongOnly(false);
     v().querySelectorAll('.srow').forEach(a => a.addEventListener('click', () => setWrongOnly(false)));
@@ -356,7 +356,7 @@
     window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}회 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
     const firstBad = r.items.find(x => !x.ok);
-    v().innerHTML = `<div class="bar1"><div class="excrumb"><a href="#/시험">시험 목록</a> › <a href="#/시험/${e(id)}/답안지">${e(r.name)}</a> › <b>${r.try}회 풀이 · ${r.score}점</b></div>
+    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="#/시험">시험 목록</a> › <a href="#/시험/${e(id)}/답안지">${e(r.name)}</a> › <b>${r.try}회 풀이 · ${r.score}점</b></div>
         <div class="nav"><a class="ic" ${prev ? `href="${href(prev)}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${seq.length}</span>
           <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">
@@ -372,9 +372,11 @@
         ${U.tailHTML(q.id)}
         <div class="check" style="justify-content:space-between;margin-top:32px">
           ${prev ? `<a class="btn btn-s" href="${href(prev)}">‹ 이전 문항</a>` : '<span></span>'}
-          ${next ? `<a class="btn btn-s" href="${href(next)}">다음 문항 ›</a>` : `<a class="btn btn-s" href="#/시험/${e(id)}/답안지">답안지로</a>`}</div></div>`;
+          <a class="btn btn-p" href="#/시험/${e(id)}/답안지">답안지로</a>
+          ${next ? `<a class="btn btn-s" href="${href(next)}">다음 문항 ›</a>` : '<span></span>'}</div></div>`;
     U.wireItem(q.id, window.scExamSheet);
     U.fillStats(q.id);
+    if (U.reopenPending) U.reopenPending(q.id, window.scExamSheet);   // 넘겨도 열어 둔 창 그대로(D-810)
     document.getElementById('exAllQ').onclick = () => { setWrongOnly(false); reviewItem(id, no); };
     document.getElementById('exBadQ').onclick = () => {
       setWrongOnly(true);

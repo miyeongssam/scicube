@@ -30,6 +30,11 @@
     try { const u = await signed(path); if (w) w.location = u; else location.href = u; }
     catch (e) { if (w) w.close(); alert('아직 파일이 올라가지 않았어요.'); }
   };
+  window.scPastDownload = async (path, name) => {   // 내려받기 — 서버가 「저장」으로 내주는 주소(download)
+    try { const { data, error } = await sb.storage.from(BUCKET).createSignedUrl(path, 60 * 10, { download: name });
+      if (error || !data) throw error; const a = document.createElement('a'); a.href = data.signedUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    catch (e) { alert('아직 파일이 올라가지 않았어요.'); }
+  };
   const score = (r, ans) => {
     const hasPts = r.points && r.points.some(p => p > 0);
     let ok = 0, pts = 0;
@@ -111,7 +116,9 @@
     let graded = !!(last && sessionStorage.getItem('sc.pastShow') === last.id);
     let picks = graded ? Object.fromEntries(Object.entries(last.ans || {}).map(([k, v]) => [k, v.sel])) : loadPicks(id);
     const zoom = () => +(localStorage.getItem('sc.pastZoom') || 100);
-    V.innerHTML = `<div class="excrumb big"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b>
+    // 원장 11/29: 내려받기는 위에 크게 · 휴대폰은 답안지가 시험지 아래라 「답안 입력 ↓」로 바로 · 「문제지 새 창」은 뺌
+    V.innerHTML = `<div class="excrumb big"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b></div>
+      <div class="ptools"><button class="btn btn-p" id="pDl">⬇ 시험지 내려받기</button><button class="btn btn-s pjump" id="pJump">답안 입력 ↓</button>
         <span class="pzoom"><button class="btn btn-s" data-z="-">－</button><span id="pZv">${zoom()}%</span><button class="btn btn-s" data-z="+">＋</button></span></div>
       <div class="psolve"><div class="ppdf" id="pPdf" style="--pz:${zoom()}%"><p class="exnote">시험지를 불러오는 중…</p></div>
         <aside class="pomr" id="pOmr"></aside></div>`;
@@ -123,7 +130,7 @@
           ${graded ? '<button class="btn btn-s" id="pNew">새로 풀기</button>' : '<button class="btn btn-p" id="pGrade">채점하기</button>'}</div>
         <div class="sheet pen4">${Array.from({ length: r.n }, (_, i) => { const no = i + 1, a = ans[no];
           return `<div class="srow" data-no="${no}">${window.penRow(no, picks[no] || 0, r.answers[i], graded, !!(a && a.ok))}</div>`; }).join('')}</div>
-        <div class="pbtns"><button class="btn btn-s" id="pQ">문제지 새 창</button>${r.a_file ? '<button class="btn btn-s" id="pA">해설지</button>' : ''}</div>`;
+        <div class="pbtns">${!r.a_file ? '<span class="sub">이 회차는 해설지가 없어요</span>' : graded ? '<button class="btn btn-p" id="pA">해설지 보기</button>' : '<span class="sub">채점하면 해설지가 열려요</span>'}<button class="btn btn-s pjump" id="pUp">시험지로 ↑</button></div>`;
       if (!graded) box.querySelectorAll('.srow').forEach(row => row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
         const no = +row.dataset.no; picks[no] = picks[no] === k + 1 ? 0 : k + 1; savePicks(id, picks); omr(); }));
       const g = document.getElementById('pGrade');
@@ -137,10 +144,12 @@
         solveV(id);
       };
       const nb = document.getElementById('pNew'); if (nb) nb.onclick = () => { sessionStorage.removeItem('sc.pastShow'); graded = false; picks = {}; omr(); };
-      document.getElementById('pQ').onclick = () => window.scPastOpen(r.q_file);
       const pa = document.getElementById('pA'); if (pa) pa.onclick = () => window.scPastOpen(r.a_file);
+      document.getElementById('pUp').onclick = () => document.getElementById('pPdf').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     omr();
+    document.getElementById('pJump').onclick = () => document.getElementById('pOmr').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('pDl').onclick = () => window.scPastDownload(r.q_file, r.title + ' - 문제지.pdf');
     V.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {   // 시험지 크게 · 작게(100~250%, 25%씩) — 넘치면 시험지 칸 안에서 옆으로 밀어 봄
       const z = Math.min(250, Math.max(100, zoom() + (b.dataset.z === '+' ? 25 : -25)));
       localStorage.setItem('sc.pastZoom', z); document.getElementById('pPdf').style.setProperty('--pz', z + '%'); document.getElementById('pZv').textContent = z + '%'; });

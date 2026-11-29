@@ -181,7 +181,9 @@
     const show = i => {
       cur = Math.max(0, Math.min(x.items.length - 1, i));
       const q = x.items[cur], last = cur === x.items.length - 1;
-      P.innerHTML = `<div class="exq"><div class="exno">${q.no}번${q.points ? ` <span class="exnote">${q.points}점</span>` : ''}</div>
+      const U = window.scUI;
+      window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
+      P.innerHTML = `<div class="exq"><div class="bar2"><span class="exqn">${q.no}번</span>${q.points ? `<span class="sub">${q.points}점</span>` : ''}<span style="flex:1"></span>${U ? U.toolsHTML(q.id) : ''}</div>
           <div class="stem x">${fix(q.stem)}</div>
           <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(c, window.chHead(q.stem)) : (window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
@@ -197,8 +199,10 @@
         if (ans[q.id] === k) delete ans[q.id]; else ans[q.id] = k;
         putJ(akey, ans);
         P.querySelectorAll('.ch').forEach(d => d.classList.toggle('sel', ans[q.id] === +d.dataset.k));
-        paintBar();
+        paintBar(); sheetSync();
       });
+      // 아이콘 6개(북마크 · ? · 메모 · 답안지 · 커뮤니티 · AI) — 단원별 풀기와 같은 부품 · 같은 동작(원장 11/30)
+      if (U){ U.wireItem(q.id, sheetOpen); U.refreshPanel(q.id, sheetOpen); }
       const pv = document.getElementById('exPrev'), nx = document.getElementById('exNext'), g2 = document.getElementById('exGo2');
       if (pv) pv.onclick = () => show(cur - 1);
       if (nx) nx.onclick = () => show(cur + 1);
@@ -211,6 +215,26 @@
       if (window.scImg) window.scImg.size(P);
       window.scrollTo(0, 0);
     };
+    // 답안지 창(✓): 번호마다 ①~⑤ — 칠하면 그 문항 답이 바로 바뀐다 · 번호를 누르면 그 문항으로 · 맨 위 [제출하기]
+    // 받은 시험은 정답이 제출한 뒤에만 오므로 여기서는 고른 답만 보인다(D-457)
+    function sheetOpen() {
+      const U = window.scUI; if (!U) return;
+      const n = x.items.filter(q => ans[q.id]).length;
+      U.panelOpen('답안지', `<div class="sheetgo st"><span class="sub">답한 문항 ${n} / ${x.items.length}</span><span style="flex:1"></span><button class="btn btn-p" id="exGo3">제출하기</button></div>
+        <div class="sheet pen4">${x.items.map((q, i) => `<div class="srow ${i === cur ? 'cur' : ''}" data-i="${i}">${U.penRow(q.no, ans[q.id] || 0, 0, false, false)}</div>`).join('')}</div>`);
+      const pn = document.getElementById('panel');
+      pn.querySelectorAll('.srow').forEach(row => {
+        const i = +row.dataset.i, q = x.items[i];
+        row.querySelector('.sn').onclick = () => show(i);
+        row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
+          if (ans[q.id] === k + 1) delete ans[q.id]; else ans[q.id] = k + 1;
+          putJ(akey, ans); paintBar(); sheetOpen();
+          if (i === cur) P.querySelectorAll('.ch').forEach(c => c.classList.toggle('sel', ans[q.id] === +c.dataset.k));
+        });
+      });
+      document.getElementById('exGo3').onclick = ask;
+    }
+    const sheetSync = () => { if (document.body.classList.contains('panel-open') && document.querySelector('#panel .ptabs .on[data-t="답안지"]')) sheetOpen(); };
     v().querySelectorAll('#exO a').forEach(a => a.onclick = () => show(+a.dataset.i));
     let sending = false;
     const closeAsk = () => { const m = document.getElementById('exM'); if (m) m.remove(); };

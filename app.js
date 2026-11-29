@@ -165,9 +165,10 @@ function wireItem(id, sheet){
   document.getElementById('sheetBtn').onclick = sheet;
   document.getElementById('aiBtn').onclick = () => openAI(id);
   document.getElementById('commBtn').onclick = () => openComm(id);
-  document.getElementById('askComm').onclick = () => openComm(id);
+  const ac = document.getElementById('askComm'), qb = document.getElementById('qaBox');   // 시험 푸는 화면은 아래 Q&A가 없다
+  if (ac) ac.onclick = () => openComm(id);
   const posts = loadPosts(id);
-  document.getElementById('qaBox').innerHTML = posts.length
+  if (qb) qb.innerHTML = posts.length
     ? posts.map(p => `<div class="post"><div class="sub">${esc(p['날짜'].slice(0, 10))}</div>${esc(p['글'])}</div>`).join('')
     : `<div style="text-align:center;width:100%">이해가 안 되거나 궁금한 점이 있다면<br><a class="qlk" href="javascript:void 0" id="askComm2">커뮤니티에 질문</a>해 보세요! · <a class="qlk" href="javascript:void 0" id="askAI2">AI에게 질문</a></div>`;
   const c2 = document.getElementById('askComm2'), a2 = document.getElementById('askAI2');
@@ -315,7 +316,9 @@ function concept(name){
 let stack = [];
 // 시험 답안지의 한 문항 화면(#/시험/MP-…/답안지/3)도 문제 화면처럼 오른쪽 패널(개념 카드 · 메모 · 커뮤니티 · AI)을 쓴다
 function onExamItem(){ return /^#\/시험\/[^/]+\/답안지\/\d+$/.test(decodeURIComponent(location.hash)); }
-function curQ(){ const h = decodeURIComponent(location.hash); return h.startsWith('#/문항/') ? h.slice('#/문항/'.length) : onExamItem() ? window.scExamQ || null : null; }
+// 받은 시험을 푸는 화면(#/시험/MP-… · …/다시)도 문항 화면과 같은 아이콘 6개 · 오른쪽 창을 쓴다(원장 11/30 · 기주쌤 피드백)
+function onExamTake(){ return /^#\/시험\/[^/]+(\/다시)?$/.test(decodeURIComponent(location.hash)); }
+function curQ(){ const h = decodeURIComponent(location.hash); return h.startsWith('#/문항/') ? h.slice('#/문항/'.length) : onExamItem() || onExamTake() ? window.scExamQ || null : null; }
 function srcOf(id){ return byId[id] ? byId[id]['출처'] : (window.scExamSrc || ''); }
 let panelTab = '', pendingTab = '';
 // 오른쪽 창이 열려 있는 동안 그 아이콘(연필 · ✓ · 커뮤니티 · AI)을 파랗게 (원장 11/03 4차 검토)
@@ -331,7 +334,7 @@ function panelHead(tab){
 }
 function wirePanel(){
   document.getElementById('px').onclick = closePanel;
-  const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => onExamItem() && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
+  const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => (onExamItem() || onExamTake()) && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
   panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => go[b.dataset.t]());
   panel.scrollTop = 0;
   document.body.classList.add('panel-open');
@@ -475,7 +478,7 @@ function openSheet(){
   if (g) g.onclick = () => {
     if (inS){ location.hash = '#/풀기/끝'; return; }
     const ids = L.map(q => q.id), title = `${cq ? UNAME(keyOf(cq)) : '문항'} · 단원 풀기`, tid = newTid();
-    putTest({id: tid, title, ids, kind: testKind(title), status: '진행'});
+    putTest(Object.assign({id: tid, title, ids, kind: testKind(title), status: '진행'}, root && root !== tid ? {root} : {}));
     saveSess({title, ids, tid, t0: Date.now(), mins: 0, paused: 0, pAt: null, day: today()});
     location.hash = '#/풀기/끝';
   };
@@ -591,7 +594,7 @@ function closePanel(){ stack = []; document.body.classList.remove('panel-open');
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#/개념/"]');
   if (!a) return;
-  const onProblem = decodeURIComponent(location.hash).startsWith('#/문항/') || onExamItem() || !!a.closest('.panel');
+  const onProblem = decodeURIComponent(location.hash).startsWith('#/문항/') || onExamItem() || onExamTake() || !!a.closest('.panel');
   if (onProblem && !a.classList.contains('btn')){
     e.preventDefault();
     openPanel(decodeURIComponent(a.getAttribute('href').slice('#/개념/'.length)));
@@ -649,10 +652,10 @@ const testKind = title => title.startsWith('오늘의') ? '오늘의 문항' : t
 const newTid = () => 'T' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function sess(){ try { return JSON.parse(localStorage.getItem(SKEY2)); } catch(e){ return null; } }
 function saveSess(s){ try { s ? localStorage.setItem(SKEY2, JSON.stringify(s)) : localStorage.removeItem(SKEY2); } catch(e){} }
-function startSess(title, ids, timer, keep, tid){
+function startSess(title, ids, timer, keep, tid, root){   // root = 처음 푼 테스트 id — 다시 풀면 이력에서 그 줄 아래에 붙는다(원장 11/30)
   if (!ids.length) return alert('고른 조건에 맞는 문항이 없습니다.');
   const S0 = sess(); tid = tid || (keep && S0 && S0.title === title && S0.tid) || newTid();
-  putTest({id: tid, title, ids, kind: testKind(title), status: '진행'});
+  putTest(Object.assign({id: tid, title, ids, kind: testKind(title), status: '진행'}, root && root !== tid ? {root} : {}));
   if (!keep){ ids.forEach(id => { if (loadRes()[id]) clearRes(id); }); const p = loadPick(); ids.forEach(id => delete p[id]); try { localStorage.setItem('sc.pick', JSON.stringify(p)); } catch(e){} }   // K3: 옛 「고른 답」도 지움
   saveSess({title, ids, tid, t0: Date.now(), mins: timer ? Math.max(1, Math.round(ids.length * 40 / 25)) : 0, paused: 0, pAt: null, day: today()});
   const pk = loadPick(), first = keep ? ids.find(id => !loadRes()[id] && !(pk[id] || {}).sel) || ids[0] : ids[0];
@@ -719,8 +722,8 @@ function testV(tid){
           ${bad.length + un.length ? '<button class="btn btn-p" id="tBad">틀린 것 · 안 고른 것 다시 풀기</button>' : ''}<button class="btn btn-s" id="tNew">새로 풀기</button></div>
         <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항과 해설</div><div class="sheet pen4">${sheet}</div></div></div></div>`;
   const go = document.getElementById('tGo'); if (go) go.onclick = () => startSess(t.title, t.ids, false, true, t.id);
-  const b = document.getElementById('tBad'); if (b) b.onclick = () => startSess(t.title.replace(/ · 다시$/, '') + ' · 다시', bad.concat(un), false);
-  const n = document.getElementById('tNew'); if (n) n.onclick = () => startSess(t.title, ids, false);
+  const b = document.getElementById('tBad'); if (b) b.onclick = () => startSess(t.title.replace(/ · 다시$/, '') + ' · 다시', bad.concat(un), false, false, null, t.root || t.id);
+  const n = document.getElementById('tNew'); if (n) n.onclick = () => startSess(t.title, ids, false, false, null, t.root || t.id);
   view.querySelectorAll('[data-q]').forEach(a => a.onclick = () => {
     saveSess({title: t.title, ids, tid, review: true, t0: Date.now(), mins: 0, paused: 0, pAt: null, day: today()});
     location.hash = '#/문항/' + a.dataset.q; });
@@ -918,31 +921,45 @@ function noteV(tab){
 function histV(menu){
   const res = loadRes(), pick = loadPick();
   // 기출 모의고사 풀이(D-809) — 한 줄 = 그 회차 채점 한 번
-  const pastRows = loadTests().filter(t => t.past && t.status === '끝').map(t => ({at: t.end || t.at, kind: '기출 모의고사', name: t.title, okTxt: t.score || '', bad: Object.values(t.ans || {}).filter(a => !a.ok).length + Math.max(0, (t.n || 0) - Object.keys(t.ans || {}).length),
+  const pastRows = loadTests().filter(t => t.past && t.status === '끝').map(t => ({g: 'P:' + t.past, at: t.end || t.at, kind: '기출 모의고사', name: t.title, okTxt: t.score || '', bad: Object.values(t.ans || {}).filter(a => !a.ok).length + Math.max(0, (t.n || 0) - Object.keys(t.ans || {}).length),
     btns: `<a class="btn btn-s" href="#/기출/풀기/${t.past}" data-show="${t.id}">답안지 보기</a>`}));
-  const local = loadTests().filter(t => (t.ids || []).some(id => byId[id])).map(t => {
-    const ids = t.ids.filter(id => byId[id]), ans = t.ans || {};
+  // 같은 테스트를 다시 푼 것끼리 한 묶음(원장 11/30 · 기주쌤): root가 있으면 그 줄, 옛 기록은 제목(· 다시 뗀 것)이 같고 문항이 앞 테스트 안에 다 드는 것
+  const LT = loadTests().filter(t => (t.ids || []).some(id => byId[id])), gOf = {}, roots = [];
+  LT.slice().sort((a, b) => String(a.at).localeCompare(String(b.at))).forEach(t => {
+    const base = t.title.replace(/ · 다시$/, '');
+    if (t.root && gOf[t.root]){ gOf[t.id] = gOf[t.root]; return; }
+    const r = roots.find(r => r.base === base && t.ids.every(id => r.ids.has(id)));
+    if (r) gOf[t.id] = r.g; else { roots.push({base, ids: new Set(t.ids), g: 'L:' + t.id}); gOf[t.id] = 'L:' + t.id; }
+  });
+  const local = LT.map(t => {
+    const ids = t.ids.filter(id => byId[id]), ans = t.ans || {}, g = gOf[t.id];
     if (t.status !== '끝'){ const got = ids.filter(id => res[id] || (pick[id] || {}).sel).length;
-      return {at: t.at, kind: t.kind || testKind(t.title), name: t.title, okTxt: `${got} / ${ids.length} 고름`, bad: '—', btns: `<button class="btn btn-p" data-go="${t.id}">이어 풀기</button>`}; }
+      return {g, at: t.at, kind: t.kind || testKind(t.title), name: t.title, okTxt: `${got} / ${ids.length} 고름`, bad: '—', btns: `<button class="btn btn-p" data-go="${t.id}">이어 풀기</button>`}; }
     const ok = ids.filter(id => ans[id] && ans[id].ok).length, bad = ids.filter(id => ans[id] && !ans[id].ok).length;
-    return {at: t.end || t.at, kind: t.kind || testKind(t.title), name: `${t.title} · ${ids.length}문항`, okTxt: `${ok} / ${ids.length}`, bad,
+    return {g, at: t.end || t.at, kind: t.kind || testKind(t.title), name: `${t.title} · ${ids.length}문항`, okTxt: `${ok} / ${ids.length}`, bad,
       btns: `<a class="btn btn-s" href="#/테스트/${t.id}">답안지 보기</a> <button class="btn btn-s" data-new="${t.id}">새로 풀기</button>`};
   });
   const draw = rows => {
-    rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    view.innerHTML = menu + (rows.length ? `<table class="extab hist"><thead><tr><th>날짜</th><th>종류</th><th>테스트</th><th>맞힘</th><th>틀림</th><th></th></tr></thead><tbody>${rows.map(r => `<tr>
-        <td>${new Date(r.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'})}</td><td><span class="kd ${r.kind === '받은 시험' ? 'e' : r.kind === '오늘의 문항' ? 't' : ''}">${esc(r.kind)}</span></td>
+    // 묶음마다 처음 푼 줄 → 그 아래 2번째 · 3번째(오래된 차례). 묶음끼리는 가장 최근에 푼 묶음이 위
+    const G = {}; rows.forEach(r => (G[r.g] = G[r.g] || []).push(r));
+    const groups = Object.values(G).map(l => l.sort((a, b) => String(a.at).localeCompare(String(b.at))));
+    groups.sort((a, b) => String(b[b.length - 1].at).localeCompare(String(a[a.length - 1].at)));
+    const dd = at => new Date(at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'});
+    rows = groups.flatMap(l => l.map((r, k) => Object.assign(r, {k, first: l[0]})));
+    view.innerHTML = menu + (rows.length ? `<table class="extab hist"><thead><tr><th>날짜</th><th>종류</th><th>테스트</th><th>맞힘</th><th>틀림</th><th></th></tr></thead><tbody>${rows.map(r => r.k ? `<tr class="again">
+        <td></td><td></td><td>↳ ${r.k + 1}번째 · ${dd(r.at)}${r.name !== r.first.name && !r.name.endsWith('회') ? ` <span class="sub">${esc(r.name.replace(r.first.name.replace(/ · \d+문항$/, ''), '').replace(/^ · /, ''))}</span>` : ''}</td>` : `<tr>
+        <td>${dd(r.at)}</td><td><span class="kd ${r.kind === '받은 시험' ? 'e' : r.kind === '오늘의 문항' ? 't' : ''}">${esc(r.kind)}</span></td>
         <td>${esc(r.name)}</td><td>${r.okTxt}</td><td class="${r.bad && r.bad !== '—' ? 'bad' : ''}">${r.bad}</td><td class="exact">${r.btns}</td></tr>`).join('')}</tbody></table>`
       : '<p class="exnote">아직 푼 테스트가 없어요. 단원별로 풀기 · 오늘의 문항 · 받은 시험을 풀면 여기에 한 줄씩 남아요.</p>');
     view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.go); if (t) startSess(t.title, t.ids, false, true, t.id); });
-    view.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.new); if (t) startSess(t.title, t.ids.filter(id => byId[id]), false); });
+    view.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.new); if (t) startSess(t.title, t.ids.filter(id => byId[id]), false, false, null, t.root || t.id); });
     view.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const s2 = (examCache || []).find(x => x.id === b.dataset.ex); if (s2) window.scExamGo(s2); });
     view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
   };
   draw(local.concat(pastRows));
   examList().then(data => {
     const ex = [];
-    data.forEach(s2 => { const tr = s2.tries || []; tr.forEach((t, k) => ex.push({at: t.at, kind: '받은 시험', name: `${s2.name} · ${t.try}회`, okTxt: `${t.correct} / ${t.count}`, bad: t.count - t.correct,
+    data.forEach(s2 => { const tr = s2.tries || []; tr.forEach((t, k) => ex.push({g: 'E:' + s2.id, at: t.at, kind: '받은 시험', name: `${s2.name} · ${t.try}회`, okTxt: `${t.correct} / ${t.count}`, bad: t.count - t.correct,
       btns: `<a class="btn btn-s" href="#/시험/${esc(s2.id)}/답안지">답안지 보기</a>${k === tr.length - 1 && s2.open ? ` <button class="btn btn-s" data-ex="${esc(s2.id)}">새로 풀기</button>` : ''}`})); });
     if (ex.length && decodeURIComponent(location.hash).match(/^#\/오답노트(\/이력)?$/)) draw(local.concat(pastRows, ex));
   }).catch(() => {});
@@ -1121,9 +1138,24 @@ function route(){
 }
 // 복습 화면이 다 그려진 뒤 열어 둘 창(메모 · 답안지 · 커뮤니티 · AI)을 다시 연다
 function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t]?.(); }
-window.scUI = { reopenPending, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
+// 시험 푸는 화면에서 문항을 넘길 때(주소는 그대로): 열어 둔 창을 새 문항으로 다시 그린다
+function refreshPanel(id, sheet){ if (!document.body.classList.contains('panel-open')) return;
+  ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[panelTab]?.(); }
+window.scUI = { reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
   toolsHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };
+// 아이패드 듀얼 모드(Split View)에서 창 폭을 바꾸면 홈 화면 앱이 옛 폭을 기억한 채 확대돼 오른쪽이 잘린다(원장 11/30 · 기주쌤 사진).
+// 창 크기가 바뀌면 화면 배율을 1로 되돌려 새 폭에 맞춰 다시 그리게 한다
+(() => { let t = null, w0 = 0;
+  const fit = () => { clearTimeout(t); t = setTimeout(() => {
+    const w = Math.round(window.outerWidth || innerWidth); if (Math.abs(w - w0) < 2) return; w0 = w;   // 창 폭이 바뀐 때만 — 손가락으로 확대한 것은 그대로 둔다
+    const m = document.querySelector('meta[name=viewport]'); if (!m) return; const c0 = m.getAttribute('content');
+    m.setAttribute('content', c0 + ', maximum-scale=1'); setTimeout(() => m.setAttribute('content', c0), 300);
+    if (window.scImg) window.scImg.size(view);
+  }, 200); };
+  w0 = Math.round(window.outerWidth || innerWidth);
+  window.addEventListener('resize', fit); window.addEventListener('orientationchange', fit);
+})();
 window.addEventListener('hashchange', route);
 route();
 // 앱을 열고 3초 뒤 모든 문항 그림을 천천히 받아 둔다(그림 90여 장 · 약 2MB, 한 번 받으면 sw.js가 기기에 담음)

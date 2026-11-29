@@ -137,7 +137,7 @@
       if (g) g.onclick = () => {
         const un = Array.from({ length: r.n }, (_, i) => i + 1).filter(no => !picks[no]);
         if (un.length && !confirm(un.length === r.n ? '아직 고른 답이 없어요. 그래도 채점할까요?' : `${un.join(' · ')}번을 안 골랐어요. 채점할까요?`)) return;
-        const a = {}; for (let i = 0; i < r.n; i++) { const no = i + 1; if (picks[no]) a[no] = { sel: picks[no], ok: picks[no] === r.answers[i] }; }
+        const a = {}; for (let i = 0; i < r.n; i++) { const no = i + 1; if (!r.answers[i]) a[no] = { sel: picks[no] || 0, ok: true }; else if (picks[no]) a[no] = { sel: picks[no], ok: picks[no] === r.answers[i] }; }   // 정답 0 = 모두 정답 처리된 문항(교육청 정정)
         const tid = 'P' + Date.now().toString(36), s2 = score(r, a);
         window.putTest({ id: tid, title: r.title, ids: [], kind: '기출 모의고사', past: id, n: r.n, status: '끝', ans: a, score: s2.txt, end: new Date().toISOString() });
         savePicks(id, {}); sessionStorage.setItem('sc.pastShow', tid);

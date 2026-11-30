@@ -393,13 +393,22 @@ function migrateMemos(){
   }); } catch(e){}
   if (ch){ putNotes(ns); try { localStorage.setItem('sc.memoMig', JSON.stringify(done)); } catch(e){} }
 }
+// 「방금 쓰던 노트」는 시험(테스트)마다 따로 — 시험이 바뀌면 새 메모로 시작(원장 11/30 「시험 바뀌면 새 메모」)
+// 시험 = 받은 시험(시험 id) · 풀기 묶음(테스트 id: 단원별 · 오늘의 10문항 · 내가 만든 · 오답노트 · 그 답안지 복습) · 묶음 밖에서 문항을 볼 때는 그 소단원
+function noteCtx(id){
+  const h = decodeURIComponent(location.hash), m = h.match(/^#\/시험\/([^/]+)/); if (m) return 'E:' + m[1];
+  const S = typeof sess === 'function' ? sess() : null; if (S && (S.ids || []).includes(id)) return 'T:' + (S.tid || S.title);
+  const q = byId[id]; return q ? 'U:' + keyOf(q) : 'X';
+}
+function lastNote(id){ try { return (JSON.parse(localStorage.getItem('sc.noteLastBy') || '{}'))[noteCtx(id)] || ''; } catch(e){ return ''; } }
+function setLastNote(id, nid){ try { const o = JSON.parse(localStorage.getItem('sc.noteLastBy') || '{}'); o[noteCtx(id)] = nid; localStorage.setItem('sc.noteLastBy', JSON.stringify(o)); } catch(e){} }
 function notesFor(qid){ const ns = loadNotes(); return Object.keys(ns).filter(k => !ns[k].del && (ns[k].qids || []).includes(qid)).sort((a, b) => String(ns[b].t).localeCompare(String(ns[a].t))); }
 function openMemo(id, force){
   if (!id) return;
   try { localStorage.setItem('sc.noteTab', '메모'); } catch(e){}
   migrateMemos();
   const ns = loadNotes(), linked = notesFor(id);
-  let last = ''; try { last = localStorage.getItem('sc.noteLast') || ''; } catch(e){}
+  const last = lastNote(id);
   let nid = force || (linked.includes(last) ? last : linked[0]) || (ns[last] && !ns[last].del ? last : '') || '';
   const isNew = !nid || !ns[nid]; if (isNew) nid = force || newNid();
   const note = ns[nid] || {html: '', qids: [], t: ''};
@@ -431,16 +440,16 @@ function openMemo(id, force){
   const save = () => { count(); clearTimeout(timer); timer = setTimeout(() => {
     const cur = loadNotes()[nid] || {qids: []};
     saveNote(nid, Object.assign({}, cur, {html: m.innerHTML.replace(/class="nlk cur"/g, 'class="nlk"'), qids: [...new Set((cur.qids || []).concat([id]))], t: new Date().toISOString(), del: false}));
-    try { localStorage.setItem('sc.noteLast', nid); } catch(e){}
+    setLastNote(id, nid);
     const tt = document.getElementById('ntitle'), n2 = loadNotes()[nid]; if (tt && n2 && !n2.title) tt.textContent = noteTitle(n2);
     saveTxt.textContent = '저장됨 ✓'; }, 400); };
   m.oninput = e => { mdShortcut(m); save(); };
   m.addEventListener('click', e => { const l = e.target.closest('.nlk'); if (!l) return; const q = l.dataset.q;
-    if (q === id || !byId[q]) return; pendingMemo = '메모'; try { localStorage.setItem('sc.noteLast', nid); } catch(err){} location.hash = '#/문항/' + q; });
-  document.getElementById('nnew').onclick = () => { const k = newNid(); saveNote(k, {html: linkLine(id) + '<div><br></div>', qids: [id], t: new Date().toISOString()}); try { localStorage.setItem('sc.noteLast', k); } catch(e){} openMemo(id, k); };
+    if (q === id || !byId[q]) return; pendingMemo = '메모'; setLastNote(id, nid); location.hash = '#/문항/' + q; });
+  document.getElementById('nnew').onclick = () => { const k = newNid(); saveNote(k, {html: linkLine(id) + '<div><br></div>', qids: [id], t: new Date().toISOString()}); setLastNote(id, k); openMemo(id, k); };
   document.getElementById('ntitle').onclick = () => { const cur = loadNotes()[nid]; if (!cur) return; const v = prompt('메모 이름(비우면 첫 줄이 이름)', cur.title || ''); if (v === null) return;
     saveNote(nid, Object.assign({}, cur, {title: v.trim(), t: new Date().toISOString()})); openMemo(id, nid); };
-  panel.querySelectorAll('.ntabs [data-nid]').forEach(b => b.onclick = () => { try { localStorage.setItem('sc.noteLast', b.dataset.nid); } catch(e){} openMemo(id, b.dataset.nid); });
+  panel.querySelectorAll('.ntabs [data-nid]').forEach(b => b.onclick = () => { setLastNote(id, b.dataset.nid); openMemo(id, b.dataset.nid); });
   const run = (cmd, val) => { m.focus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); save(); };
   // 형광펜: 이미 같은 색이 칠해진 곳을 다시 누르면 지운다(한 번 더 누르면 해제)
   const selBg = () => { const n = getSelection().anchorNode; const el = n && (n.nodeType === 3 ? n.parentElement : n); return el ? getComputedStyle(el).backgroundColor : ''; };
@@ -1113,7 +1122,7 @@ function notebookV(){
           return `<div class="nbcard"><a class="nbh" href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}"><b>${hl(x.title, w)}</b><span class="sub">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'}) : ''}</span></a>
             ${body ? `<div class="nbp">${hl(body.slice(0, 160), w)}</div>` : ''}
             <div class="nbm">${x.units.map(u => `<span class="nchip">${hl(u, w)}</span>`).join('')} · 연결된 문제 ${(x.n.qids || []).length}개 <button class="nbdel" data-del="${x.k}" title="이 메모 지우기">지우기</button></div></div>`; }).join('');
-    view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; try { localStorage.setItem('sc.noteLast', a.dataset.nb); } catch(e){} }));
+    view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; }));
     view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const k = b.dataset.del, n = loadNotes()[k]; if (!n || !confirm(`「${noteTitle(n)}」 메모를 지울까요?`)) return;
       saveNote(k, Object.assign({}, n, {del: true, t: new Date().toISOString()})); const i = items.findIndex(x => x.k === k); if (i >= 0) items.splice(i, 1); draw(); });
   };

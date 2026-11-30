@@ -9,7 +9,8 @@
 .extime.low{color:var(--danger)}
 .exomr{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 320px;min-width:0}
 .exbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%}
-.exnav{display:flex;align-items:center;gap:8px;margin-left:auto}
+.exnav{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+@media(max-width:480px){.exnav{gap:6px;margin-left:0;width:100%}.exnav .btn{padding:0 10px}.exnav #exTN{display:none}}   /* 휴대폰: 위 줄 단추가 화면 밖으로 밀리지 않게(원장 11/30 사진) · n/N은 아래 줄에도 있음 */
 .exnav .exnote{min-width:54px;text-align:center}
 .exomr a{min-width:32px;height:32px;padding:0 4px;border:1px solid var(--line-strong);border-radius:6px;display:grid;place-items:center;font-size:13px}
 .exomr a.on{background:var(--primary);border-color:var(--primary);color:#fff}

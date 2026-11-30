@@ -330,10 +330,16 @@ function panelHead(tab){
   panelTab = tab;
   const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', INK_ON && !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
   return `<div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
-    <span class="sp"></span><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
+    <span class="sp"></span><button class="ic shbtn" id="pmin" aria-label="접기" title="접기">▼</button><button class="ic shbtn" id="pmax" aria-label="크게" title="크게">⤢</button><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
 }
+// 휴대폰 아래 판 높이(D-813): 접기(한 줄) · 반 · 크게 — 문제를 넘겨도 그대로. 태블릿 · PC(옆 창)에는 단추가 안 보임
+function sheetSet(st){ document.body.classList.toggle('sheet-min', st === 'min'); document.body.classList.toggle('sheet-max', st === 'max'); try { sessionStorage.setItem('sc.sheet', st); } catch(e){} }
 function wirePanel(){
   document.getElementById('px').onclick = closePanel;
+  const pmin = document.getElementById('pmin'), pmax = document.getElementById('pmax');
+  if (pmin) pmin.onclick = e => { e.stopPropagation(); sheetSet(document.body.classList.contains('sheet-min') ? 'half' : 'min'); };
+  if (pmax) pmax.onclick = e => { e.stopPropagation(); sheetSet(document.body.classList.contains('sheet-max') ? 'half' : 'max'); };
+  const ph = panel.querySelector('.ph'); if (ph) ph.onclick = e => { if (document.body.classList.contains('sheet-min') && !e.target.closest('button')) sheetSet('half'); };
   const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => (onExamItem() || onExamTake()) && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
   panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => go[b.dataset.t]());
   panel.scrollTop = 0;
@@ -350,16 +356,57 @@ function showConcept(){
 }
 function openPanel(name){ if (!C[name]) return; stack.push(name); showConcept(); }
 
-// 메모장: 알렌 · 슬랙 같은 도구줄(본문▾ · B I U S · 목록 · 형광펜▾ · 글자색▾), 문제마다 따로, 적는 대로 이 기기에 자동 저장
+// 암기 노트(D-813, 원장 11/30): 노트 하나가 여러 문항에 연결된다(Anki · Zotero 「Related」 꼴). 모든 풀이 화면이 같은 규칙.
+// ① 노트가 없는 문항에서 연필 → 방금 쓰던 노트를 이어서 열고 끝에 「▸ 단원 · 문제 보기」 줄을 붙여 둔다 — 쓰기 시작하면 그 문항이 연결된다
+// ② 노트가 연결된 문항 → 그 노트 전체 · 그 문항 줄로 내려감(둘 이상이면 노트 탭) ③ [＋ 새 메모]일 때만 새 노트 ④ 이름은 첫 줄(없으면 단원 · 날짜)
 function memoKey(id){ return 'sc.memo.' + id; }
 const HILITE = [['없음', 'transparent'], ['노랑', '#FFF3A3'], ['초록', '#CFF5DF'], ['분홍', '#FFD6E0'], ['하늘', '#D6E6FF']];
 const FCOLOR = [['검정', '#111111'], ['빨강', '#E5484D'], ['파랑', '#2F6BFF'], ['초록', '#22A06B'], ['회색', '#888888']];
-function openMemo(id){
+function loadNotes(){ try { return JSON.parse(localStorage.getItem('sc.notes') || '{}'); } catch(e){ return {}; } }
+function putNotes(ns){ try { localStorage.setItem('sc.notes', JSON.stringify(ns)); } catch(e){} }
+function saveNote(nid, n){ const ns = loadNotes(); ns[nid] = n; putNotes(ns); if (window.scSync.note) window.scSync.note(nid); }
+const newNid = () => 'N' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function qUnit(qid){ const q = byId[qid]; return q ? UNAME(keyOf(q)) : (window.scExamSrc || '문제'); }
+function linkLine(qid){ return `<div class="nlk" contenteditable="false" data-q="${esc(qid)}">▸ ${esc(qUnit(qid))} · 문제 보기</div>`; }
+function noteText(html){
+  const d = document.createElement('div');
+  d.innerHTML = (html || '').replace(/<div class="nlk[^"]*"[^>]*>.*?<\/div>/g, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|h[1-6]|blockquote)>/gi, '\n');
+  return (d.textContent || '').replace(/ /g, ' ').replace(/​/g, '').replace(/\n{2,}/g, '\n').trim();
+}
+function noteTitle(n){
+  if (!n) return '메모';
+  if (n.title) return n.title;
+  const t = noteText(n.html).split('\n').find(x => x.trim()); if (t) return t.trim().slice(0, 40);
+  const q = (n.qids || [])[0]; return (q ? qUnit(q) : '메모') + ' · ' + new Date(n.t || Date.now()).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'});
+}
+// 옛 문제별 메모(sc.memo.문항 · 서버 user_notes)는 지우지 않고 「문항 하나에 연결된 노트」로 옮긴다(한 번만)
+function migrateMemos(){
+  let done = {}; try { done = JSON.parse(localStorage.getItem('sc.memoMig') || '{}'); } catch(e){}
+  const ns = loadNotes(), at = memoAt(); let ch = false;
+  try { Object.keys(localStorage).filter(k => k.startsWith('sc.memo.')).forEach(k => {
+    const qid = k.slice(8); if (!qid || done[qid]) return; const h = localStorage.getItem(k) || '';
+    done[qid] = 1; ch = true; if (!h.replace(/<[^>]+>/g, '').trim()) return;
+    const nid = 'M' + qid;
+    if (!ns[nid]){ ns[nid] = {html: linkLine(qid) + h, qids: [qid], t: at[qid] || new Date().toISOString()}; if (window.scSync.note) setTimeout(() => window.scSync.note(nid), 0); }
+  }); } catch(e){}
+  if (ch){ putNotes(ns); try { localStorage.setItem('sc.memoMig', JSON.stringify(done)); } catch(e){} }
+}
+function notesFor(qid){ const ns = loadNotes(); return Object.keys(ns).filter(k => !ns[k].del && (ns[k].qids || []).includes(qid)).sort((a, b) => String(ns[b].t).localeCompare(String(ns[a].t))); }
+function openMemo(id, force){
   if (!id) return;
   try { localStorage.setItem('sc.noteTab', '메모'); } catch(e){}
-  let html = ''; try { html = localStorage.getItem(memoKey(id)) || ''; } catch(e){}
+  migrateMemos();
+  const ns = loadNotes(), linked = notesFor(id);
+  let last = ''; try { last = localStorage.getItem('sc.noteLast') || ''; } catch(e){}
+  let nid = force || (linked.includes(last) ? last : linked[0]) || (ns[last] && !ns[last].del ? last : '') || '';
+  const isNew = !nid || !ns[nid]; if (isNew) nid = force || newNid();
+  const note = ns[nid] || {html: '', qids: [], t: ''};
+  const pending = !(note.qids || []).includes(id);   // 이 문항이 아직 이 노트에 안 붙음 — 쓰기 시작하면 붙는다
+  const tabs = [...new Set(linked.concat(isNew ? [] : [nid]))].slice(0, 4);
   const pal = (kind, list) => `<div class="pal" id="pal-${kind}">${list.map(c => `<button data-${kind}="${c[1]}" title="${c[0]}"><span style="${kind === 'hi' ? 'background' : 'color'}:${c[1] === 'transparent' ? '#fff' : c[1]}">${kind === 'hi' ? (c[1] === 'transparent' ? '✕' : '&nbsp;') : 'A'}</span></button>`).join('')}</div>`;
-  panel.innerHTML = panelHead('메모') + `<div class="sub">${esc(srcOf(id))}</div>
+  panel.innerHTML = panelHead('메모') + `<div class="nhead"><b class="ntitle" id="ntitle" title="눌러서 이름 바꾸기">${esc(isNew ? '새 메모' : noteTitle(note))}</b><span class="sp"></span><button class="btn btn-s nnew" id="nnew">＋ 새 메모</button></div>
+    ${tabs.length > 1 ? `<div class="ntabs">${tabs.map(k => `<button data-nid="${k}" class="${k === nid ? 'on' : ''}">${esc(noteTitle(ns[k]))}</button>`).join('')}</div>` : ''}
+    <div class="nlinks">${(note.qids || []).length ? '연결된 문제 ' + note.qids.length + '개' : ''}${pending ? ((note.qids || []).length ? ' · ' : '') + '이 문제에서 쓰면 이 메모에 이어서 붙어요' : ''}</div>
     <div class="tbar">
       <select id="fmt" title="글자 모양"><option value="p">본문</option><option value="h3">제목</option><option value="h4">소제목</option></select>
       <span class="sep"></span>
@@ -371,16 +418,27 @@ function openMemo(id){
       <span class="dd"><button id="hiBtn" title="형광펜 (한 번 더 누르면 지워짐)">${ICON.hi}<span class="bar" id="hiBar" style="background:#FFF3A3"></span></button><button class="caret" data-open="hi" title="형광펜 색">▾</button>${pal('hi', HILITE)}</span>
       <span class="dd"><button id="fcBtn" title="글자 색">${ICON.color}<span class="bar" id="fcBar" style="background:#E5484D"></span></button><button class="caret" data-open="fc" title="글자 색 고르기">▾</button>${pal('fc', FCOLOR)}</span>
     </div>
-    <div class="memo" id="memo" contenteditable="true">${html}</div>
-    <div class="mhelp">옵시디언처럼 바로 써도 됩니다 · <code># </code>제목 · <code>## </code>소제목 · <code>- </code>목록 · <code>1. </code>번호 · <code>&gt; </code>인용 · <code>**굵게**</code> · <code>==형광==</code> · <code>[[개념]]</code> 개념 카드 링크</div>
+    <div class="memo" id="memo" contenteditable="true">${note.html || ''}${pending ? linkLine(id) + '<div><br></div>' : ''}</div>
+    <div class="mhelp">첫 줄이 이 메모의 이름이 돼요 · <code># </code>제목 · <code>- </code>목록 · <code>**굵게**</code> · <code>==형광==</code> · <code>[[개념]]</code> 개념 카드 링크 · 「▸ 문제 보기」를 누르면 그 문제로</div>
     <div class="mfoot"><span id="msave">적는 대로 자동 저장</span><span id="mcount"></span></div>`;
   wirePanel();
   const m = document.getElementById('memo'), cnt = document.getElementById('mcount'), saveTxt = document.getElementById('msave');
   let hi = '#FFF3A3', fc = '#E5484D', timer;
   const count = () => cnt.textContent = String(m.innerText.trim().length).padStart(4, '0') + ' / 10000자';
+  // 저장: 글이 바뀔 때만 — 이 문항 줄만 붙여 두고 안 쓰고 넘어가면 노트는 그대로
   const save = () => { count(); clearTimeout(timer); timer = setTimeout(() => {
-    try { localStorage.setItem(memoKey(id), m.innerHTML); const ma = memoAt(); ma[id] = new Date().toISOString(); localStorage.setItem('sc.memoAt', JSON.stringify(ma)); saveTxt.textContent = '저장됨 ✓'; } catch(e){ saveTxt.textContent = '이 브라우저는 저장을 막아 두었습니다'; } window.scSync.memo(id, m.innerHTML); }, 400); };
+    const cur = loadNotes()[nid] || {qids: []};
+    saveNote(nid, Object.assign({}, cur, {html: m.innerHTML.replace(/class="nlk cur"/g, 'class="nlk"'), qids: [...new Set((cur.qids || []).concat([id]))], t: new Date().toISOString(), del: false}));
+    try { localStorage.setItem('sc.noteLast', nid); } catch(e){}
+    const tt = document.getElementById('ntitle'), n2 = loadNotes()[nid]; if (tt && n2 && !n2.title) tt.textContent = noteTitle(n2);
+    saveTxt.textContent = '저장됨 ✓'; }, 400); };
   m.oninput = e => { mdShortcut(m); save(); };
+  m.addEventListener('click', e => { const l = e.target.closest('.nlk'); if (!l) return; const q = l.dataset.q;
+    if (q === id || !byId[q]) return; pendingMemo = '메모'; try { localStorage.setItem('sc.noteLast', nid); } catch(err){} location.hash = '#/문항/' + q; });
+  document.getElementById('nnew').onclick = () => { const k = newNid(); saveNote(k, {html: linkLine(id) + '<div><br></div>', qids: [id], t: new Date().toISOString()}); try { localStorage.setItem('sc.noteLast', k); } catch(e){} openMemo(id, k); };
+  document.getElementById('ntitle').onclick = () => { const cur = loadNotes()[nid]; if (!cur) return; const v = prompt('메모 이름(비우면 첫 줄이 이름)', cur.title || ''); if (v === null) return;
+    saveNote(nid, Object.assign({}, cur, {title: v.trim(), t: new Date().toISOString()})); openMemo(id, nid); };
+  panel.querySelectorAll('.ntabs [data-nid]').forEach(b => b.onclick = () => { try { localStorage.setItem('sc.noteLast', b.dataset.nid); } catch(e){} openMemo(id, b.dataset.nid); });
   const run = (cmd, val) => { m.focus(); document.execCommand('styleWithCSS', false, true); document.execCommand(cmd, false, val); save(); };
   // 형광펜: 이미 같은 색이 칠해진 곳을 다시 누르면 지운다(한 번 더 누르면 해제)
   const selBg = () => { const n = getSelection().anchorNode; const el = n && (n.nodeType === 3 ? n.parentElement : n); return el ? getComputedStyle(el).backgroundColor : ''; };
@@ -397,8 +455,15 @@ function openMemo(id){
     run('hiliteColor', v); b.closest('.pal').classList.remove('on'); });
   panel.querySelectorAll('[data-fc]').forEach(b => b.onmousedown = e => {
     e.preventDefault(); fc = b.dataset.fc; document.getElementById('fcBar').style.background = fc; run('foreColor', fc); b.closest('.pal').classList.remove('on'); });
-  count(); m.focus();
+  count();
+  const lines = m.querySelectorAll(`.nlk[data-q="${CSS.escape(id)}"]`), here = lines[lines.length - 1];
+  if (here) here.classList.add('cur');
+  // 이 문항 줄 아래 첫 칸에 커서를 두고 그 줄이 보이게 내린다(휴대폰 키보드가 바로 뜨지 않게 포커스는 PC · 태블릿에서만)
+  const tgt = here && here.nextElementSibling;
+  if (tgt && !matchMedia('(max-width:899px)').matches){ const r = document.createRange(); r.selectNodeContents(tgt); r.collapse(false); const se = getSelection(); se.removeAllRanges(); se.addRange(r); m.focus(); }
+  if (here) setTimeout(() => { const top = here.offsetTop - m.offsetTop - 8; panel.scrollTop = Math.max(0, here.getBoundingClientRect().top - panel.getBoundingClientRect().top + panel.scrollTop - 60); }, 0);
 }
+
 
 
 // 옵시디언식 입력: 줄 앞 「# · ## · - · 1. · > 」+띄어쓰기 → 제목 · 목록 · 인용, 「**굵게** · ==형광== · [[개념]]」 → 바로 바뀜
@@ -989,7 +1054,7 @@ function myV(sub){
     ${rows ? `<table class="extab"><thead><tr><th>과목</th><th>소단원</th><th>푼 횟수</th><th>정답률</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     <a class="myrow" href="#/오답노트/이력">문제풀이 이력<span>테스트마다 맞힘 · 틀림</span><b>›</b></a>
     <h2 class="exh2">내 메모장</h2>
-    <a class="myrow" href="#/마이/필기장">메모한 문항<span>${new Set(memoIds().concat(inkIds())).size}문항</span><b>›</b></a>
+    <a class="myrow" href="#/마이/필기장">내 메모장<span>${(migrateMemos(), Object.values(loadNotes()).filter(n => !n.del && noteText(n.html)).length)}개</span><b>›</b></a>
     <h2 class="exh2">다시 볼 것</h2>
     <a class="myrow" href="#/오답노트/틀림">틀림 ${wrongIds(h).length} · 헷갈림 ${un.size} · 북마크 ${bm.size}<span>오답노트로</span><b>›</b></a>
     <h2 class="exh2">설정</h2>
@@ -1020,29 +1085,34 @@ function memoText(id){   // 메모 HTML → 줄바꿈 살린 글
 }
 function memoAt(){ try { return JSON.parse(localStorage.getItem('sc.memoAt') || '{}'); } catch(e){ return {}; } }
 function stemFirst(q){ const d = document.createElement('div'); d.innerHTML = (q['문제'] || '').replace(/<div class="chead">.*?<\/div>/, ''); const t = (d.textContent || '').replace(/\s+/g, ' ').trim(); const m = t.match(/^.*?[.?](\s|$)/); return (m ? m[0] : t).trim().slice(0, 70); }
+// 내 메모장(D-813): 노트 단위 · 찾기 = 메모 글 + 연결된 문제의 단원 · 문제 글(옵시디언처럼 「중화」를 치면 쭉) · #태그 · 새것이 위 · 지우기
 function notebookV(){
   document.body.classList.remove('done'); crumbSet('내 메모장');
-  const at = memoAt();
-  const items = memoIds().map(id => { const t = memoText(id), lines = t.split('\n'); return {id, q: byId[id], t, title: lines[0].slice(0, 60), rest: lines.slice(1).join(' '), at: at[id] || '', tags: [...new Set((t.match(/#[가-힣A-Za-z0-9_]+/g) || []))]}; })
+  migrateMemos();
+  const ns = loadNotes();
+  const items = Object.keys(ns).filter(k => !ns[k].del && noteText(ns[k].html)).map(k => { const n = ns[k], t = noteText(n.html);
+    return {k, n, t, title: noteTitle(n), units: [...new Set((n.qids || []).map(qUnit))], at: n.t || '', tags: [...new Set((t.match(/#[가-힣A-Za-z0-9_]+/g) || []))]}; })
     .sort((a, b) => String(b.at).localeCompare(String(a.at)));
   const tags = [...new Set(items.flatMap(x => x.tags))].sort();
   let qtxt = sessionStorage.getItem('sc.nbq') || '', tag = sessionStorage.getItem('sc.nbt') || '';
   view.innerHTML = `<div class="excrumb"><a href="#/마이">마이</a> › <b>내 메모장</b></div><h1>내 메모장</h1>
-    <div class="nbbar"><input type="search" id="nbQ" placeholder="찾기 — 메모와 문제 글에서" value="${esc(qtxt)}">${tags.map(t => `<button class="nbtag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <div class="nbbar"><input type="search" id="nbQ" placeholder="찾기 — 메모 글 · 연결된 문제의 단원" value="${esc(qtxt)}">${tags.map(t => `<button class="nbtag" data-tag="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <div id="nbList"></div>
-    <p class="exnote">메모 첫 줄이 제목이 되고, 글 안에 <b>#낱말</b>을 쓰면 태그가 돼요. 손필기는 노타빌리티 · 굿노트 같은 필기 앱을 옆에 띄워 쓰세요.</p>`;
+    <p class="exnote">메모 하나에 여러 문제를 이어서 쓸 수 있어요. 첫 줄이 이름이 되고, 글 안에 <b>#낱말</b>을 쓰면 태그가 돼요. 손필기는 노타빌리티 · 굿노트 같은 필기 앱을 옆에 띄워 쓰세요.</p>`;
   const hl = (s, w) => { const e = esc(s); if (!w) return e; const i = s.toLowerCase().indexOf(w.toLowerCase()); return i < 0 ? e : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + w.length)) + '</mark>' + esc(s.slice(i + w.length)); };
   const draw = () => {
-    const w = qtxt.trim();
-    const list = items.filter(x => (!tag || x.tags.includes(tag)) && (!w || (x.t + ' ' + (x.q['문제'] || '').replace(/<[^>]+>/g, ' ') + ' ' + x.q['출처']).toLowerCase().includes(w.toLowerCase())));
+    const w = qtxt.trim(), wl = w.toLowerCase();
+    const list = items.filter(x => (!tag || x.tags.includes(tag)) && (!wl || (x.t + ' ' + x.units.join(' ') + ' ' + (x.n.qids || []).map(q => byId[q] ? (byId[q]['문제'] || '').replace(/<[^>]+>/g, ' ') : '').join(' ')).toLowerCase().includes(wl)));
     view.querySelectorAll('.nbtag').forEach(b => b.classList.toggle('on', b.dataset.tag === tag));
-    document.getElementById('nbList').innerHTML = !items.length ? '<p class="exnote">아직 메모한 문항이 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'
+    document.getElementById('nbList').innerHTML = !items.length ? '<p class="exnote">아직 메모가 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'
       : !list.length ? '<p class="exnote">찾는 메모가 없어요.</p>'
-      : list.map(x => { const snip = w && !x.rest.toLowerCase().includes(w.toLowerCase()) && x.t.toLowerCase().includes(w.toLowerCase()) ? x.t : x.rest;
-          return `<a class="nbcard" href="#/문항/${x.id}" data-nb="메모"><div class="nbh"><b>${hl(x.title, w)}</b><span class="sub">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'}) : ''}</span></div>
-            ${snip ? `<div class="nbp">${hl(snip.slice(0, 140), w)}</div>` : ''}
-            <div class="nbm">문제: 「${hl(stemFirst(x.q), w)}」 · ${esc(x.q['출처'])} · ${esc(UNAME(keyOf(x.q)))}</div></a>`; }).join('');
-    view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; }));
+      : list.map(x => { const body = x.t.split('\n').slice(x.n.title ? 0 : 1).join(' '); const first = (x.n.qids || []).find(q => byId[q]);
+          return `<div class="nbcard"><a class="nbh" href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}"><b>${hl(x.title, w)}</b><span class="sub">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'}) : ''}</span></a>
+            ${body ? `<div class="nbp">${hl(body.slice(0, 160), w)}</div>` : ''}
+            <div class="nbm">${x.units.map(u => `<span class="nchip">${hl(u, w)}</span>`).join('')} · 연결된 문제 ${(x.n.qids || []).length}개 <button class="nbdel" data-del="${x.k}" title="이 메모 지우기">지우기</button></div></div>`; }).join('');
+    view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; try { localStorage.setItem('sc.noteLast', a.dataset.nb); } catch(e){} }));
+    view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const k = b.dataset.del, n = loadNotes()[k]; if (!n || !confirm(`「${noteTitle(n)}」 메모를 지울까요?`)) return;
+      saveNote(k, Object.assign({}, n, {del: true, t: new Date().toISOString()})); const i = items.findIndex(x => x.k === k); if (i >= 0) items.splice(i, 1); draw(); });
   };
   document.getElementById('nbQ').oninput = e => { qtxt = e.target.value; sessionStorage.setItem('sc.nbq', qtxt); draw(); };
   view.querySelectorAll('.nbtag').forEach(b => b.onclick = () => { tag = tag === b.dataset.tag ? '' : b.dataset.tag; sessionStorage.setItem('sc.nbt', tag); draw(); });

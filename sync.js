@@ -127,17 +127,34 @@ window.scSync = (function () {
     const d = get('sc.ink.' + qid, null);
     if (d && Array.isArray(d.s)) await sb.from('user_ink').upsert({ user_id: uid, question_id: qid, data: d, updated_at: new Date().toISOString() }, { onConflict: 'user_id,question_id' });
   }
+  // 암기 노트(D-813): 노트 하나가 여러 문항에 연결 — sc.notes = {nid: {html, qids, t, title, del}} · 나중에 고친 쪽(t)이 이긴다
+  async function pullNotes() {
+    const rows = await all('user_notebooks', 'nid,data'), seen = new Set(), notes = get('sc.notes', {}); let ch = false;
+    rows.forEach(r => {
+      seen.add(r.nid);
+      const l = notes[r.nid], s = r.data || {};
+      if (!l || String(s.t || '') > String(l.t || '')) { notes[r.nid] = s; ch = true; }
+      else if (String(l.t || '') > String(s.t || '')) sendNote(r.nid);
+    });
+    if (ch) put('sc.notes', notes);
+    Object.keys(notes).filter(n => !seen.has(n)).forEach(n => sendNote(n));
+  }
+  async function sendNote(nid) {
+    const d = get('sc.notes', {})[nid];
+    if (d) await sb.from('user_notebooks').upsert({ user_id: uid, nid, data: d, updated_at: new Date().toISOString() }, { onConflict: 'user_id,nid' });
+  }
   // 다른 기기에서 쓴 것을 앱으로 돌아올 때 다시 받는다(30초에 한 번까지)
   let lastPull = 0;
   async function refresh() {
     if (!uid || Date.now() - lastPull < 30000) return;
     lastPull = Date.now();
-    try { await Promise.all([pullTests(), pullInk()]); } catch (e) {}
+    try { await Promise.all([pullTests(), pullInk(), pullNotes()]); } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
 
   return {
-    async init(id) { uid = id; forOwner(id); await sendAttempts(); await pull(); lastPull = Date.now(); try { await Promise.all([pullTests(), pullInk()]); } catch (e) {} },
+    async init(id) { uid = id; forOwner(id); await sendAttempts(); await pull(); lastPull = Date.now(); try { await Promise.all([pullTests(), pullInk(), pullNotes()]); } catch (e) {} },
+    note(nid) { if (uid) later('n' + nid, () => sendNote(nid).catch(() => {}), 800); },
     test(tid) { if (uid) later('t' + tid, () => pushTests([tid]).catch(() => {}), 800); },
     ink(qid) { if (uid) later('i' + qid, () => sendInk(qid).catch(() => {}), 1500); },
     refresh,

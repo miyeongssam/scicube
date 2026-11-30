@@ -283,6 +283,28 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .nbh{display:flex;align-items:baseline;gap:8px}.nbh b{font-size:16px}.nbh .sub{margin-left:auto;white-space:nowrap}
 .nbp{color:#444;margin-top:4px;font-size:14px;line-height:1.55}.nbm{color:var(--sub);font-size:13px;margin-top:6px}
 .nbcard mark{background:#FFF3A3;padding:0 1px}
+/* 암기 노트(D-813): 노트 이름 · 새 메모 · 노트 탭 · 「▸ 단원 · 문제 보기」 줄 */
+.nhead{display:flex;align-items:center;gap:8px;margin:2px 0 6px}.ntitle{font-size:16px;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nnew{height:30px;padding:0 10px;font-size:13px;color:var(--primary);border-color:var(--primary)}
+.ntabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px}.ntabs button{flex:none;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--sub);white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.ntabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
+.nlinks{font-size:13px;color:var(--sub);margin-bottom:6px}
+.memo .nlk{display:block;margin:10px 0 2px;font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;user-select:none;-webkit-user-select:none}
+.memo .nlk:first-child{margin-top:0}.memo .nlk.cur{background:#FFF4D6;border-radius:4px;padding:0 4px}
+.nchip{display:inline-block;background:#EEF3FF;color:var(--primary);border-radius:6px;padding:0 6px;margin-right:4px;font-size:13px}
+.nbdel{margin-left:8px;font-size:12px;color:var(--sub);text-decoration:underline}
+.nbcard a.nbh{color:var(--text)}
+.shbtn{display:none}
+@media (max-width:899px){   /* 휴대폰 아래 판: 접기(한 줄) · 반 · 크게 — 문제는 판 뒤로 끝까지 밀려 내려감 */
+  .shbtn{display:grid}
+  body.panel-open .wrap{padding-bottom:calc(70vh + 40px)}
+  body.panel-open.sheet-min .panel{height:56px;overflow:hidden;padding-top:8px;padding-bottom:8px}
+  body.panel-open.sheet-min .wrap{padding-bottom:96px}
+  body.panel-open.sheet-min .panel > :not(.ph){display:none}
+  body.panel-open.sheet-max .panel{height:calc(100vh - 64px)}
+  body.panel-open.sheet-min #pmin{transform:rotate(180deg)}
+  .memo{min-height:30vh}
+}
 /* 기출 모의고사(D-809): 칩 다섯 줄 · 회차 목록 · 풀기(시험지 + OMR) */
 .pfilter{border:1px solid var(--line);border-radius:12px;padding:12px 14px 4px;margin:8px 0 14px}
 .prow{display:flex;gap:10px;align-items:flex-start;margin-bottom:8px}.plab{width:64px;flex:none;color:var(--sub);font-size:14px;padding-top:6px}
@@ -391,11 +413,11 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <div id="gate" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
-<script src="sync.js?v=5"></script>
+<script src="sync.js?v=6"></script>
 <script src="exam.js?v=22"></script>
 <script src="past.js?v=4"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=29"></script>
+<script src="boot.js?v=30"></script>
 
 </body>
 </html>

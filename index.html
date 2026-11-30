@@ -303,6 +303,15 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 @media (max-width:900px){ .psolve{grid-template-columns:1fr} .pomr{position:static;max-height:none} .pjump{display:inline-flex} .ptools .btn{padding:8px 12px} }
 .sheetgo .penscore{font-size:20px;margin-left:auto}
 .hist td{font-size:14px;vertical-align:middle}.hist tr.again td{background:var(--soft);color:var(--sub);border-top:0}.hist tr.again td:nth-child(3){padding-left:18px}.hist td.bad{color:var(--danger);font-weight:700}.hist .btn{white-space:nowrap}
+@media(max-width:600px){   /* 휴대폰: 이력 표 끝 단추가 잘리지 않게 한 줄 = 두 줄 카드(원장 11/30 사진) — 위: 테스트 이름 · 아래: 날짜 · 종류 · 맞힘 · 틀림 · 단추 */
+table.extab.hist,table.extab.hist tbody{display:block;width:100%;max-width:100%}table.extab.hist thead{display:none}
+table.extab.hist tr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 2px;border-bottom:1px solid var(--line);box-sizing:border-box;width:100%}
+table.extab.hist td{display:block;border:0;padding:0;font-size:14px;background:none}table.extab.hist td:empty{display:none}
+table.extab.hist tr.again{background:var(--soft)}
+table.extab.hist td:nth-child(3){order:-1;flex-basis:100%;font-weight:600;color:var(--text);line-height:1.45}
+table.extab.hist tr.again td:nth-child(3){font-weight:400;color:var(--sub);padding-left:14px}
+table.extab.hist td:nth-child(4)::before{content:'맞힘 ';color:var(--sub)}table.extab.hist td:nth-child(5)::before{content:'틀림 ';color:var(--sub);font-weight:400}
+table.extab.hist td.exact{margin-left:auto;white-space:normal;text-align:right}table.extab.hist .btn{height:32px;padding:0 10px;font-size:14px}}
 .kd{font-size:12px;border-radius:5px;padding:1px 7px;background:#F1F2F4;color:#555;white-space:nowrap}.kd.t{background:#EEF3FF;color:var(--primary)}.kd.e{background:#F3EEFF;color:#6B4EFF}
 .myhead{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.mytiles .card{padding:10px 14px}
 .myrow{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line)}.myrow span{flex:1;text-align:right;color:var(--sub);font-size:14px}.myrow b{color:var(--line-strong)}

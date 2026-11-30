@@ -367,7 +367,9 @@ function putNotes(ns){ try { localStorage.setItem('sc.notes', JSON.stringify(ns)
 function saveNote(nid, n){ const ns = loadNotes(); ns[nid] = n; putNotes(ns); if (window.scSync.note) window.scSync.note(nid); }
 const newNid = () => 'N' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 function qUnit(qid){ const q = byId[qid]; return q ? UNAME(keyOf(q)) : (window.scExamSrc || '문제'); }
-function linkLine(qid){ return `<div class="nlk" contenteditable="false" data-q="${esc(qid)}">▸ ${esc(qUnit(qid))} · 문제 보기</div>`; }
+// 「▸ 단원 · 「문제 첫머리…」」 — 같은 단원 문제가 여럿이어도 어느 문제 줄인지 알아보게(원장 11/30 사진: 줄이 모두 같아 보임)
+function nlkLabel(qid){ const q = byId[qid]; if (!q) return `▸ ${qUnit(qid)} · 문제 보기`; const st = stemFirst(q); return `▸ ${qUnit(qid)} · 「${st.length > 22 ? st.slice(0, 22) + '…' : st}」`; }
+function linkLine(qid){ return `<div class="nlk" contenteditable="false" data-q="${esc(qid)}">${esc(nlkLabel(qid))}</div>`; }
 function noteText(html){
   const d = document.createElement('div');
   d.innerHTML = (html || '').replace(/<div class="nlk[^"]*"[^>]*>.*?<\/div>/g, '\n').replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|li|h[1-6]|blockquote)>/gi, '\n');
@@ -456,6 +458,7 @@ function openMemo(id, force){
   panel.querySelectorAll('[data-fc]').forEach(b => b.onmousedown = e => {
     e.preventDefault(); fc = b.dataset.fc; document.getElementById('fcBar').style.background = fc; run('foreColor', fc); b.closest('.pal').classList.remove('on'); });
   count();
+  m.querySelectorAll('.nlk[data-q]').forEach(l => { l.textContent = nlkLabel(l.dataset.q); });   // 옛 줄 글자도 지금 꼴로(내용은 그대로)
   const lines = m.querySelectorAll(`.nlk[data-q="${CSS.escape(id)}"]`), here = lines[lines.length - 1];
   if (here) here.classList.add('cur');
   // 이 문항 줄 아래 첫 칸에 커서를 두고 그 줄이 보이게 내린다(휴대폰 키보드가 바로 뜨지 않게 포커스는 PC · 태블릿에서만)

@@ -90,9 +90,17 @@ async function loadData() {
   if (saved.until > now + 2 * 3600e3) keys.forEach(k => { if (saved.u && saved.u[k]) urls[k] = saved.u[k]; });
   const need = keys.filter(k => !urls[k]);
   if (need.length) {
-    const { data, error } = await sb.storage.from('question-images').createSignedUrls(keys, 60 * 60 * 24);
-    if (error) throw error;
-    data.forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; });
+    // 2026-11-30: 한 번에 다 서명하면 저장소에 아직 없는 그림 하나 때문에 묶음 전체가 400으로 거절되어 앱이 안 열렸다
+    // → 200개씩 서명하고, 거절된 묶음은 반씩 나눠 다시 — 없는 그림만 빈칸으로 남고 문제는 늘 열린다
+    const B = sb.storage.from('question-images'), DAY = 60 * 60 * 24;
+    const sign = async part => {
+      const { data, error } = await B.createSignedUrls(part, DAY);
+      if (!error && data) { data.forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }); return; }
+      if (part.length > 1) { const h = part.length >> 1; await Promise.all([sign(part.slice(0, h)), sign(part.slice(h))]); }
+    };
+    const jobs = [];
+    for (let i = 0; i < need.length; i += 200) jobs.push(sign(need.slice(i, i + 200)));
+    await Promise.all(jobs);
     try { localStorage.setItem(UK, JSON.stringify({ until: now + 24 * 3600e3, u: urls })); } catch (e) {}
   }
   const fix = h => h.replace(/src="img\/([^"]+)"/g, (m, k) => `src="${urls[k] || ''}"`);

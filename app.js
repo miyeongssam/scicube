@@ -864,7 +864,8 @@ function sideNav(){
   const grp = curS && SUBJ[curS] ? SUBJ[curS].group : '';
   const gi = h.startsWith('#/기출');
   const item = ([t, href]) => `<a class="si ${on(href) && !(href === '#/마이' && h.startsWith('#/마이/필기장')) ? 'on' : ''}" href="${href}">${t}</a>`;
-  nav.innerHTML = `<div class="sh">과목</div>` + subj.map(([t, c]) => `<a class="si ${!gi && curS && (curS === c || (grp && grp === (SUBJ[c] || {}).group && c !== 'IS1')) ? 'on' : ''}" href="#/과목/${c}">${t}<b class="sbadge" data-sb="${c}"></b></a>`).join('')
+  const home = `<a class="si ${on('#/') ? 'on' : ''}" href="#/"><span class="hic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg>홈</span></a>`;   // 원장 12/06 시안 ⑤ C
+  nav.innerHTML = home + `<div class="sh">과목</div>` + subj.map(([t, c]) => `<a class="si ${!gi && curS && (curS === c || (grp && grp === (SUBJ[c] || {}).group && c !== 'IS1')) ? 'on' : ''}" href="#/과목/${c}">${t}<b class="sbadge" data-sb="${c}"></b></a>`).join('')
     + `<a class="si ${gi ? 'on' : ''}" href="#/기출">기출 모의고사</a>`
     + `<div class="sh">내 공부</div>` + SIDE_MINE.map(item).join('') + `<div class="sh">그 밖</div>` + SIDE_ETC.map(item).join('');
 }

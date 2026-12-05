@@ -305,6 +305,10 @@ details.ug[open]>summary{background:var(--soft);border-bottom:1px solid var(--li
 .hrow{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
 .hrow .grow{flex:1;min-width:0}.hrow a{font-size:14px;white-space:nowrap}
 details.hopen{margin-top:16px;color:var(--sub);font-size:14px}details.hopen>summary{cursor:pointer;padding:6px 0}
+/* 원장 12/06 시안 ⑬ 내 시험지: 맨 위 풀다가 멈춘 시험지(모두 남김 · 3개 넘으면 더 보기) · 다시 꼬리표 · × 지우기 */
+.hnow{background:#EEF3FF;border-radius:14px;padding:4px 16px 8px;margin:12px 0 4px}.hnh{font-size:14px;font-weight:700;color:var(--primary);padding-top:8px}.hnow .hrow{border-color:#DCE6FF}.hnow .hx{display:none}.hnow .btn{min-width:84px;justify-content:center}
+.hre{font-size:11px;font-weight:700;color:var(--sub);background:var(--soft);border-radius:8px;padding:1px 7px;margin-left:6px}
+.hdel{border:0;background:none;color:#8B95A1;font-size:20px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}.hdel:hover{background:#DCE6FF;color:var(--text)}
 .evg{font-size:17px;margin:20px 0 6px}.evg .sub{font-size:13px;font-weight:500}
 .evc{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#fff}.evc.draft{border-style:dashed}
 .evt{display:flex;align-items:center;gap:12px}.evt .grow{flex:1;min-width:0}.evt b{font-size:16px}
@@ -323,17 +327,23 @@ details.ut .ugo{margin-left:auto}
 .utr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}a.utr:hover .t,.utr a.t:hover{color:var(--primary)}
 a.utr .t{flex:0 1 auto}
 .utr .d{font-size:13px;color:var(--sub);white-space:nowrap}
+/* 원장 12/06 「암기 메모도 개념 카드처럼」: 메모 줄을 두 칸 같은 너비로(소단원 회색 띠는 한 줄 다 씀) */
+#nbList .utl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}#nbList .utl>.utsub{grid-column:1/-1}#nbList .utr:last-child{border-bottom:1px solid #F2F4F6}
+@media(max-width:420px){#nbList .utl{column-gap:12px}#nbList .utr{font-size:14px}}
 .utx{width:28px;height:28px;border-radius:50%;color:#B0B8C1;font-size:13px;flex:none}.utx:hover{background:var(--soft);color:var(--danger)}
 .cg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}.cgc{display:flex;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid #F2F4F6;font-size:15px;color:var(--text);text-decoration:none}.cgc b{font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cgc i{font-style:normal;font-size:13px;color:#8B95A1}.cgc:hover b{color:var(--primary)}.cgx{display:none}.cg2.all .cgx,.cgfind .cgx{display:flex}.cgmore{border:0;background:none;color:var(--primary);font:inherit;font-size:14px;padding:8px 0;cursor:pointer}.cgfind .cgmore{display:none}@media(max-width:420px){.cg2{column-gap:12px}.cgc{font-size:14px}}
 .utsubj{font-size:13px;font-weight:700;color:var(--sub);margin:18px 0 0}
-.evm>summary{font-size:16px}.evm[data-empty]>summary{color:var(--sub);cursor:default}.evm[data-empty]>summary::before{visibility:hidden}
-.evdot{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;color:var(--primary)}.evdot i{width:7px;height:7px;border-radius:50%;background:var(--primary)}
-.evlive{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;background:#EEF3FF;border-radius:10px;padding:8px 10px;font-size:13px;color:var(--text)}.evlive>span{flex:1;min-width:0}.evlive b{font-size:13px;color:var(--primary)}
 .evsub:first-child{margin-top:6px}
+/* 원장 12/06 시안 ⑫: 학원 모의평가 = 대단원 큰 제목 · 한 줄(이름 · 상태 · 단추) · 맨 위 풀다가 멈춘 시험 */
+.evnow{background:#EEF3FF;border-radius:14px;padding:4px 16px;margin:12px 0 6px}.evnh{font-size:14px;font-weight:700;color:var(--primary);padding-top:8px}.evnow .evr{border-color:#DCE6FF;padding-left:0}.evnow .evr:last-child{border-bottom:0}
+.evmaj{display:flex;align-items:center;gap:10px;min-height:48px;font-size:17px;font-weight:700;border-bottom:1px solid var(--line);margin-top:10px}.evmaj.off{color:#B0B8C1;font-weight:500;font-size:16px}.evms{margin-left:auto;font-size:13px;font-weight:400;color:#8B95A1}.evmaj.off .evms{color:#B0B8C1}
+.evr{display:flex;align-items:center;gap:12px;min-height:52px;padding:6px 0 6px 14px;border-bottom:1px solid #F2F4F6}.evr.draft{opacity:.8}
+.evn{flex:1;min-width:0;font-size:15px;font-weight:700}.evn .sub{font-weight:400;font-size:13px}.evr .evtag{margin-left:6px;font-weight:500}
+.evst{font-size:14px;color:#4E5968;white-space:nowrap}.evst .pri{color:var(--primary);font-weight:700}.evst .sub{font-size:13px}
+.evsc{font-weight:700;color:var(--text);text-decoration:underline;text-decoration-color:#C9D2DC;text-underline-offset:4px}
+.evr .btn{min-width:88px;justify-content:center}
+@media(max-width:480px){.evr{flex-wrap:wrap;padding-left:4px;row-gap:4px}.evn{flex-basis:100%}.evst{flex:1}}
 .evno{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:22px;border-radius:6px;background:var(--soft);border:1px solid var(--line);font-size:12px;color:var(--text)}
-.evr{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.evr:last-child{border-bottom:0}.evr .grow{flex:1;min-width:0}.evr b{font-size:15px}.evr.draft{opacity:.75}
-.evline{display:flex;align-items:baseline;flex-wrap:wrap;column-gap:12px;row-gap:2px}.evline .exnote,.evline .evtag{margin:0}.evline .evh1{margin:0}
-.evh1{font-size:13px;color:var(--sub);margin-top:2px}.evh1 b{font-size:13px;color:var(--text)}.evh1 a{margin-left:4px}
 .evh{background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:8px;font-size:14px}
 .evh>div{display:flex;gap:12px;align-items:center;padding:2px 0}.evh .k{color:var(--sub);min-width:44px}.evh .grow{flex:1}
 .nbq{width:100%;box-sizing:border-box;height:42px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;font-size:15px;margin:4px 0 8px}
@@ -479,10 +489,10 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=7"></script>
-<script src="exam.js?v=26"></script>
+<script src="exam.js?v=27"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=47"></script>
+<script src="boot.js?v=48"></script>
 
 </body>
 </html>

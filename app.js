@@ -957,13 +957,10 @@ function subjectV(code, tab, arg){
       const L = mine.map(s => Object.assign({}, s, parse(s))).sort((a, b) => a.nth - b.nth);
       const mmss2 = t => t ? Math.round(t / 60) + '분' : '';
       const dd = at => new Date(at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'});
-      const btn = s => { const n = (s.tries || []).length; return !s.open ? null : s.started ? ['이어 풀기', `#/시험/${s.id}`, 1] : n ? ['새로 풀기', ''] : [window.scIsAdmin && s.status && s.status !== 'published' ? '미리 풀기' : '시작하기', '', 1]; };
-      // 상태 글은 단추가 하는 일 하나만(원장 12/06 「왜 다 제각각이야」): 서버 규칙 exam_pause_allowed = 처음 풀이는 실전이면 못 멈춤 · 두 번째부터는 멈춤 됨
-      const state = s => { const n = (s.tries || []).length, canP = s.pause_ok || n >= 1;
-        if (!s.open) return '닫힘';
-        if (s.paused) return `<span class="pri">멈춰 둠 · 남은 ${mmss2(s.left)}</span>`;
-        if (s.started) return canP ? '푸는 중' : '<span class="pri">푸는 중 · 시간이 흐르고 있음</span>';
-        return canP ? (n ? '다시 풀기 · 중간에 멈출 수 있음' : '중간에 멈출 수 있음') : '실전 · 시작하면 멈출 수 없음'; };
+      const btn = s => { const n = (s.tries || []).length; return !s.open ? null : s.started ? ['이어 풀기', `#/시험/${s.id}`, 1] : n ? ['다시 풀기', ''] : [window.scIsAdmin && s.status && s.status !== 'published' ? '미리 풀기' : '시작하기', '', 1]; };
+      // 원장 12/06 시안 ⑨ A 「다 너무 헷갈려」: 줄에는 멈춤 규칙 글을 안 적음 · 할 일은 단추 이름(시작하기 · 이어 풀기 · 다시 풀기)이 말함
+      // 「처음 한 번은 실전」은 시작하기를 누를 때 창으로만(exam.js scExamGo · 서버 규칙 exam_pause_allowed 그대로)
+      const state = s => !s.open ? '닫힘' : s.paused ? `<span class="pri">${mmss2(s.left)} 남음</span>` : '';
       const card = s => { const b = btn(s), tr = s.tries || [], draft = s.status && s.status !== 'published';
         const note = [`${s.count}문항 · ${s.minutes || '—'}분`, state(s), s.closes_at ? dd(s.closes_at) + '까지' : ''].filter(Boolean).join(' · ');
         return `<div class="evr ${draft ? 'draft' : ''}"><div class="grow"><b>${esc(s.label)}</b>${draft ? ' <span class="evtag">준비 중 · 원장님만 보임</span>' : ''}<div class="exnote">${note}</div>

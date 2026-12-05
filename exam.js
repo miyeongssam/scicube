@@ -97,7 +97,7 @@
     if (error) { v().innerHTML = '<p>시험 목록을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; return; }
     const admin = !!window.scIsAdmin;
     const todo = data.filter(s => s.open && (s.started || !(s.tries || []).length)).map(s => `<div class="exrow"><div class="top"><div class="grow"><b>${e(s.name)}</b>
-        <div class="exnote">${s.count}문항${s.minutes ? ' · ' + s.minutes + '분' : ''}${s.closes_at ? ' · ' + when(s.closes_at) + '까지' : ''}${s.pause_ok ? '' : ' · 멈출 수 없는 시험'}${admin ? ' · ' + e(STATUS[s.status] || s.status) : ''}</div>
+        <div class="exnote">${s.count}문항${s.minutes ? ' · ' + s.minutes + '분' : ''}${s.closes_at ? ' · ' + when(s.closes_at) + '까지' : ''}${admin ? ' · ' + e(STATUS[s.status] || s.status) : ''}</div>
         ${s.paused ? `<div class="exnote" style="color:var(--primary)">멈춤 · 남은 시간 ${mmss(s.left)}</div>` : ''}</div>
         <a class="btn btn-p" href="#/시험/${e(s.id)}" ${!s.started && !s.pause_ok ? `data-warn="${e(s.id)}" data-min="${s.minutes || ''}" data-cnt="${s.count}"` : ''}>${s.started ? '이어 풀기' : admin && s.status !== 'published' ? '미리 풀기' : '시작하기'}</a></div></div>`).join('');
     const hist = data.flatMap(s => (s.tries || []).map(t => ({ id: s.id, name: s.name, open: s.open, next: (s.tries || []).length + 1, ...t })))
@@ -108,7 +108,7 @@
       const rows = [...hist].sort((a, b) => { const x = a[k] ?? -1, y = b[k] ?? -1; return (typeof x === 'string' ? x.localeCompare(y) : x - y) * d || (a.no - b.no) * -1; });
       document.getElementById('exHist').innerHTML = `<table class="extab"><thead><tr>${COLS.map(([c, t]) => `<th data-k="${c}">${t}${c === k ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('')}<th></th></tr></thead><tbody>
         ${rows.map(r => `<tr><td>${r.no}</td><td>${e(r.name)}</td><td><b>${r.score}점</b></td><td>${mmss(r.secs)}${r.pauses ? `<div class="exnote">멈춤 ${r.pauses}번</div>` : ''}</td><td>${r.correct}/${r.count}</td><td>${r.try}회</td><td>${day(r.at)}</td>
-          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지" data-rv="${e(r.id)}" data-t="${r.try}">답안지 보기</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">새로 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
+          <td class="exact"><a class="btn btn-s" href="#/시험/${e(r.id)}/답안지" data-rv="${e(r.id)}" data-t="${r.try}">답안지 보기</a>${r.open ? ` <a class="btn btn-s" href="javascript:void 0" data-retry="${e(r.id)}" data-n="${r.next}">다시 풀기</a>` : ''}</td></tr>`).join('')}</tbody></table>`;
       document.querySelectorAll('#exHist th[data-k]').forEach(h => h.onclick = () => {
         sortBy = sortBy.k === h.dataset.k ? { k: h.dataset.k, d: -sortBy.d } : { k: h.dataset.k, d: h.dataset.k === 'name' ? 1 : -1 };
         try { sessionStorage.setItem(SKEY, JSON.stringify(sortBy)); } catch (x) {}
@@ -473,14 +473,11 @@
     if (!s) return;
     const n = (s.tries || []).length;
     if (s.started) { location.hash = `#/시험/${s.id}`; return; }
-    if (n) {
-      modal('처음부터 다시 풀까요?', `<p>${n + 1}회 풀이로 새로 시작합니다.</p><p class="exnote">앞에서 푼 기록과 점수는 그대로 남습니다.</p>`,
-        [['취소', () => {}], ['새로 풀기', () => { location.hash = `#/시험/${s.id}/다시`; }, true]]);
-      return;
-    }
+    if (n) { location.hash = `#/시험/${s.id}/다시`; return; }   // 다시 풀기는 창 없이 바로 · 앞 기록은 그대로 남음(원장 12/06 시안 ⑨ A)
     if (!s.pause_ok) {
-      modal('시험을 시작할까요?', `<p>${s.count}문항${s.minutes ? ' · ' + s.minutes + '분' : ''}</p>
-        <p><b>이 시험은 한 번 시작하면 멈출 수 없습니다.</b> 시간이 계속 흐르니, 끝까지 풀 수 있을 때 시작하세요.</p>`,
+      modal('실전으로 시작할까요?', `<p>${s.count}문항${s.minutes ? ' · ' + s.minutes + '분' : ''}</p>
+        <p><b>처음 한 번은 실전이라 중간에 멈출 수 없어요.</b><br>끝까지 풀 수 있을 때 시작하세요.</p>
+        <p class="exnote">다시 풀 때는 멈췄다 이어 풀 수 있어요.</p>`,
         [['나중에', () => {}], ['시작하기', () => { location.hash = `#/시험/${s.id}`; }, true]]);
       return;
     }

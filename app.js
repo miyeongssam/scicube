@@ -957,9 +957,9 @@ function subjectV(code, tab, arg){
       const todo = s => s.open && (s.started || !(s.tries || []).length);
       let opened = null; try { opened = JSON.parse(sessionStorage.getItem('sc.evalOpen.' + code) || 'null'); } catch(e){}
       const isOpen = (k, list) => opened ? !!opened[k] : list.some(todo);   // 처음엔 풀 것이 있는 칸만 펼침 · 그다음엔 누른 대로 기억
-      const box = (k, title, n, inner) => `<details class="ug evm" data-ek="${k}" ${n && isOpen(k, inner.list) ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><b>${title}</b><span class="sub">${n ? n + '개' : '아직 없음'}</span>${inner.list.some(todo) ? '<span class="evdot">풀 것</span>' : ''}</summary>${n ? `<div class="ugl">${inner.html}</div>` : ''}</details>`;
+      const box = (k, title, n, inner) => `<details class="ut evm" data-ek="${k}" ${n && isOpen(k, inner.list) ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${title}</b>${n ? `<span class="utn">${n}</span>` : ''}${inner.list.some(todo) ? '<span class="evdot">풀 것</span>' : ''}</summary>${n ? `<div class="utl">${inner.html}</div>` : ''}</details>`;
       const allL = L.filter(s => s.all), other = L.filter(s => !s.all && !s.u);
-      let html = allL.length ? box('all', '전체 범위 <span class="sub">· 모든 단원</span>', allL.length, {list: allL, html: allL.map(card).join('')}) : '';
+      let html = allL.length ? box('all', '전체 범위', allL.length, {list: allL, html: allL.map(card).join('')}) : '';
       S0.majors.forEach((m, mi) => { const inM = L.filter(s => s.u && s.u.mi === mi);
         const subs = [...new Set(inM.map(s => s.u.no))].sort((a, b) => a - b);
         html += box('m' + mi, esc(m.name), inM.length, {list: inM, html: subs.map(nn => { const u = U.find(x => x.no === nn); return `<div class="evsub"><span class="evno">${nn}</span>${esc(u.name)}</div>` + inM.filter(s => s.u.no === nn).map(card).join(''); }).join('')}); });

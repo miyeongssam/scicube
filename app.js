@@ -853,7 +853,7 @@ function todayPack(){
 // 왼쪽 메뉴(태블릿 · PC) — 좁은 화면에서는 위쪽 가로 줄
 // 원장 11/29 목업(D-808): 과목 먼저 → 내 공부 → 그 밖. 홈은 머리 줄 오른쪽 집 단추 · 사이큐브 글자
 // 원장 12/06 시안: 「받은 시험」 메뉴를 없애고 학원 모의평가는 과목 안 탭 한 곳 · 새 시험 숫자는 과목 이름 옆 · 내 메모장 → 암기 메모
-const SIDE_MINE = [['오답노트', '#/오답노트'], ['암기 메모', '#/마이/필기장']], SIDE_ETC = [['도구', '#/도구'], ['마이', '#/마이']];
+const SIDE_MINE = [['오답 노트', '#/오답노트'], ['암기 메모', '#/마이/필기장']], SIDE_ETC = [['도구', '#/도구'], ['마이', '#/마이']];
 function sideNav(){
   let nav = document.getElementById('side');
   if (!nav){ nav = document.createElement('nav'); nav.id = 'side'; nav.className = 'side'; document.querySelector('.layout').prepend(nav); }
@@ -958,12 +958,12 @@ function subjectV(code, tab, arg){
       const todo = s => s.open && (s.started || !(s.tries || []).length);
       let opened = null; try { opened = JSON.parse(sessionStorage.getItem('sc.evalOpen.' + code) || 'null'); } catch(e){}
       const isOpen = (k, list) => opened ? !!opened[k] : list.some(todo);   // 처음엔 풀 것이 있는 칸만 펼침 · 그다음엔 누른 대로 기억
-      const box = (k, title, n, inner) => `<details class="ut evm" data-ek="${k}" ${n && isOpen(k, inner.list) ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${title}</b>${n ? `<span class="utn">${n}</span>` : ''}${inner.list.some(todo) ? '<span class="evdot">풀 것</span>' : ''}</summary>${n ? `<div class="utl">${inner.html}</div>` : ''}</details>`;
+      const box = (k, title, n, inner) => `<details class="ut evm" data-ek="${k}" ${n && isOpen(k, inner.list) ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${title}</b>${n ? `<span class="utn">${n}개</span>` : ''}${inner.list.some(todo) ? '<span class="evdot">풀 것</span>' : ''}</summary>${n ? `<div class="utl">${inner.html}</div>` : ''}</details>`;
       const allL = L.filter(s => s.all), other = L.filter(s => !s.all && !s.u);
       let html = allL.length ? box('all', '전체 범위', allL.length, {list: allL, html: allL.map(card).join('')}) : '';
       S0.majors.forEach((m, mi) => { const inM = L.filter(s => s.u && s.u.mi === mi);
         const subs = [...new Set(inM.map(s => s.u.no))].sort((a, b) => a - b);
-        html += box('m' + mi, esc(m.name), inM.length, {list: inM, html: subs.map(nn => { const u = U.find(x => x.no === nn); return `<div class="evsub"><span class="evno">${nn}</span>${esc(u.name)}</div>` + inM.filter(s => s.u.no === nn).map(card).join(''); }).join('')}); });
+        html += box('m' + mi, esc(m.name), inM.length, {list: inM, html: subs.map(nn => { const u = U.find(x => x.no === nn); return `<div class="evsub">${esc(u.name)}</div>` + inM.filter(s => s.u.no === nn).map(card).join(''); }).join('')}); });
       if (other.length) html += box('etc', '그 밖', other.length, {list: other, html: other.map(card).join('')});
       view.innerHTML = head + (L.length ? html : '<p class="exnote">이 과목의 학원 모의평가는 아직 없습니다.</p>');
       view.querySelectorAll('details.evm[data-empty]').forEach(d => d.querySelector('summary').addEventListener('click', ev => ev.preventDefault()));
@@ -1025,20 +1025,20 @@ function unitOf(id){ const q = byId[id]; const k = q ? keyOf(q) : ''; return UPA
 // 단원 나무(원장 12/06 「로마자 Ⅰ~Ⅵ 단원을 다 적고 토글」): 오답노트 · 암기 메모가 같이 씀
 // 대단원 = 접기 칸(수능 통합과학은 Ⅰ~Ⅵ 모두 · 없는 단원은 연한 회색) → 안에 소단원 번호(단원별로 풀기와 같은 1~32) · 이름 → 한 줄씩
 // items = [{key: 단원키, html: 한 줄}] · sk = 펼친 칸을 기억할 이름 · tail(mkey, list) = 대단원 머리 오른쪽에 붙일 것
-function unitTree(items, sk, tail){
+function unitTree(items, sk, tail, unit){
+  unit = unit || '문항';
   let open = {}; try { open = JSON.parse(sessionStorage.getItem(sk) || '{}'); } catch(e){}
   const byKey = {}; items.forEach(x => (byKey[x.key] = byKey[x.key] || []).push(x));
   let html = '', none = items.filter(x => !UPATH[x.key]);
   UNITS.forEach(S => {
     const all = S.majors.map((m, mi) => { const subs = m.mids.flatMap(d => d.subs); return {m, mi, subs, list: subs.flatMap(u => byKey[u.key] || [])}; });
     if (S.code !== 'IS1' && !all.some(a => a.list.length)) return;
-    let no = 0; const noOf = {}; subsOf(S).forEach(u => { noOf[u.key] = ++no; });
     if (S.code !== 'IS1') html += `<div class="utsubj">${esc(S.name)}</div>`;
     all.forEach(a => { if (S.code !== 'IS1' && !a.list.length) return; const k = S.code + ':' + a.mi, n = a.list.length;
-      html += `<details class="ut" data-tk="${esc(k)}" ${n && open[k] ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${esc(a.m.name)}</b>${n ? `<span class="utn">${n}</span>` : ''}${n && tail ? tail(k, a.list) : ''}</summary>`
-        + (n ? `<div class="utl">${a.subs.filter(u => byKey[u.key]).map(u => `<div class="utsub"><span class="evno">${noOf[u.key]}</span>${esc(u.name)}<span class="sub">${byKey[u.key].length}</span></div>` + byKey[u.key].map(x => x.html).join('')).join('')}</div>` : '') + '</details>'; });
+      html += `<details class="ut" data-tk="${esc(k)}" ${n && open[k] ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${esc(a.m.name)}</b>${n ? `<span class="utn">${n}${unit}</span>` : ''}${n && tail ? tail(k, a.list) : ''}</summary>`
+        + (n ? `<div class="utl">${a.subs.filter(u => byKey[u.key]).map(u => `<div class="utsub">${esc(u.name)}<span class="sub">${byKey[u.key].length}${unit}</span></div>` + byKey[u.key].map(x => x.html).join('')).join('')}</div>` : '') + '</details>'; });
   });
-  if (none.length) html += `<details class="ut" data-tk="none" ${open.none ? 'open' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>단원 없음</b><span class="utn">${none.length}</span></summary><div class="utl">${none.map(x => x.html).join('')}</div></details>`;
+  if (none.length) html += `<details class="ut" data-tk="none" ${open.none ? 'open' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>단원 없음</b><span class="utn">${none.length}${unit}</span></summary><div class="utl">${none.map(x => x.html).join('')}</div></details>`;
   return html;
 }
 function wireTree(root, sk){
@@ -1046,11 +1046,11 @@ function wireTree(root, sk){
   root.querySelectorAll('details.ut').forEach(d => d.addEventListener('toggle', () => { const o = {}; root.querySelectorAll('details.ut').forEach(x => { if (x.open) o[x.dataset.tk] = 1; }); try { sessionStorage.setItem(sk, JSON.stringify(o)); } catch(e){} }));
 }
 function noteV(tab){
-  document.body.classList.remove('done'); crumbSet('오답노트');
+  document.body.classList.remove('done'); crumbSet('오답 노트');
   if (tab === '메모'){ location.replace('#/마이/필기장'); return; }
   tab = tab || '틀림';
   const h = solveLog(), lists = {'틀림': wrongIds(h), '헷갈림': [...loadSet('sc.unsure')].filter(id => byId[id]), '북마크': [...loadSet('sc.bm')].filter(id => byId[id])};
-  const menu = `<h1>오답노트 <span class="h1s">다시 풀 문제</span></h1><div class="menu">${Object.keys(lists).map(k => `<a class="${k === tab ? 'on' : ''}" href="#/오답노트/${k}">${k === '틀림' ? '틀린 문항' : k} ${lists[k].length}</a>`).join('')}<a class="${tab === '이력' ? 'on' : ''}" href="#/오답노트/이력">푼 기록</a></div>`;
+  const menu = `<h1>오답 노트 <span class="h1s">다시 풀 문제</span></h1><div class="menu">${Object.keys(lists).map(k => `<a class="${k === tab ? 'on' : ''}" href="#/오답노트/${k}">${k === '틀림' ? '틀린 문항' : k} ${lists[k].length}</a>`).join('')}<a class="${tab === '이력' ? 'on' : ''}" href="#/오답노트/이력">푼 기록</a></div>`;
   if (tab === '이력') return histV(menu);
   let ids = lists[tab] || [], wsub = '전체', seg = '';
   if (tab === '틀림'){   // 까닭별(원장 12/06 ③): 전체 · 개념 몰랐음 · 실수 · 시간 부족 · 찍어서 맞힘 (· 까닭 안 고름) — 0개인 까닭은 한 칸으로 모음
@@ -1137,7 +1137,7 @@ function myV(sub){
     <h2 class="exh2">암기 메모</h2>
     <a class="myrow" href="#/마이/필기장">암기 메모<span>${(migrateMemos(), Object.values(loadNotes()).filter(n => !n.del && noteText(n.html)).length)}개</span><b>›</b></a>
     <h2 class="exh2">다시 볼 것</h2>
-    <a class="myrow" href="#/오답노트/틀림">틀림 ${wrongIds(h).length} · 헷갈림 ${un.size} · 북마크 ${bm.size}<span>오답노트로</span><b>›</b></a>
+    <a class="myrow" href="#/오답노트/틀림">틀림 ${wrongIds(h).length} · 헷갈림 ${un.size} · 북마크 ${bm.size}<span>오답 노트로</span><b>›</b></a>
     <h2 class="exh2">설정</h2>
     <div class="myset"><div><b>오늘의 문항</b><label class="opt" style="margin:6px 0"><input type="checkbox" id="myOn" ${set.on ? 'checked' : ''}> 홈에 보이기</label>
         <div class="sub">하루 문항 수</div><span class="exseg">${[5, 10, 20].map(n => `<a href="javascript:void 0" data-tn="${n}" class="${n === set.n ? 'on' : ''}">${n}</a>`).join('')}</span>
@@ -1197,7 +1197,7 @@ function notebookV(){
       const keys = [...new Set((x.n.qids || []).filter(q => byId[q]).map(q => keyOf(byId[q])))];
       (keys.length ? keys : ['']).forEach(k => rows.push({key: k, html: line})); });
     document.getElementById('nbList').innerHTML = !items.length ? '<p class="exnote">아직 메모가 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'
-      : !list.length ? '<p class="exnote">찾는 메모가 없어요.</p>' : unitTree(rows, w || tag ? 'sc.nbTreeQ' : 'sc.nbTree');
+      : !list.length ? '<p class="exnote">찾는 메모가 없어요.</p>' : unitTree(rows, w || tag ? 'sc.nbTreeQ' : 'sc.nbTree', null, '개');
     if (w || tag) document.querySelectorAll('#nbList details.ut:not([data-empty])').forEach(d => d.open = true);   // 찾을 때는 다 펼침
     wireTree(document.getElementById('nbList'), w || tag ? 'sc.nbTreeQ' : 'sc.nbTree');
     view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; }));

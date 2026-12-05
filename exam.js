@@ -38,7 +38,7 @@
 .exres{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;align-items:start;margin-top:12px}
 @media(max-width:760px){.exres{grid-template-columns:minmax(0,1fr)}}
 .excard{border:1px solid var(--line);border-radius:12px;padding:16px}
-.excard .btn{width:100%;justify-content:center;margin-top:8px}
+.excard .btn{margin-top:12px}   /* 글자 길이만큼(원장 11/10 · 12/06 시안 ⑩ ③) */
 .omrpage .exres .sheet{columns:auto;margin:0}
 .exseg{display:inline-flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
 .exseg a{padding:6px 12px;font-size:14px;color:var(--text)}
@@ -143,7 +143,7 @@
       const m = document.createElement('div');
       m.className = 'exmask'; m.id = 'exM';
       m.innerHTML = `<div class="exbox" role="dialog" aria-modal="true"><h3>처음부터 다시 풀까요?</h3>
-        <p>${a.dataset.n}회 풀이로 새로 시작합니다.</p><p class="exnote">앞에서 푼 기록과 점수는 그대로 남습니다.</p>
+        <p>${a.dataset.n}번째 풀이로 새로 시작합니다.</p><p class="exnote">앞에서 푼 기록과 점수는 그대로 남습니다.</p>
         <div class="btns"><button class="btn btn-s" id="exMB">취소</button><button class="btn btn-p" id="exMS">다시 풀기</button></div></div>`;
       document.body.appendChild(m);
       m.onclick = ev => { if (ev.target === m) m.remove(); };
@@ -170,7 +170,7 @@
     const xkey = akey + '.x', strike = getJ(xkey);
     const bkey = akey + '.b', bmark = getJ(bkey);   // 보기 ㄱ·ㄴ·ㄷ ○✕ {문항: {ㄱ: 'o'|'x'}} — 단원별 풀기와 같은 단추(원장 12/06 ①)   // 줄 그은 선지 {문항: [번호…]} — 이 기기에만(원장 11/10 U6)
     let cur = 0;
-    v().innerHTML = `<h1>${e(x.name)}${x.try > 1 ? ` <span class="exnote">${x.try}회 풀이</span>` : ''}</h1>
+    v().innerHTML = `<h1>${e(x.name)}${x.try > 1 ? ` <span class="exnote">${x.try}번째 풀이</span>` : ''}</h1>
       <div class="exhead"><span class="extime" id="exT"></span><span class="exnote" id="exC"></span>
         <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
           <span class="exnav"><button class="btn btn-s" id="exTP">‹ 이전</button><span class="exnote" id="exTN"></span><button class="btn btn-s" id="exTX">다음 ›</button>
@@ -371,8 +371,8 @@
       v().innerHTML = `<h1>시험 결과</h1><div class="exscore">${r.score}점</div><p>맞힌 문항 ${r.correct} / ${r.count}</p><p class="exnote">이 시험은 닫혀서 문제와 해설은 볼 수 없습니다.</p>`;
       return;
     }
-    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="#/시험">시험 목록</a> › <b>${e(r.name)}</b> › ${r.try}회 풀이</div>
-      <div class="exres"><div class="excard"><div class="sub">${r.try}회 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
+    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="#/시험">시험 목록</a> › <b>${e(r.name)}</b> › ${r.try}번째 풀이</div>
+      <div class="exres"><div class="excard"><div class="sub">${r.try}번째 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
           <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">시험지 보기</a></div>
         <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항 복습</div>${omrHTML(r, id)}</div></div></div>`;
@@ -393,10 +393,10 @@
     const U = window.scUI;
     window.scExamQ = q.id; window.scExamSrc = q.source;
     document.body.classList.add('done');
-    window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}회 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
+    window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}번째 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
     const firstBad = r.items.find(x => !x.ok);
-    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="#/시험">시험 목록</a> › <a href="#/시험/${e(id)}/답안지">${e(r.name)}</a> › <b>${r.try}회 풀이 · ${r.score}점</b></div>
+    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="#/시험">시험 목록</a> › <a href="#/시험/${e(id)}/답안지">${e(r.name)}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
         <div class="nav"><a class="ic" ${prev ? `href="${href(prev)}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${seq.length}</span>
           <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">

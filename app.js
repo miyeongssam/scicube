@@ -935,20 +935,38 @@ function subjectV(code, tab, arg){
     try { sessionStorage.setItem('sc.evalSubj', code); } catch(e){}
     examList().then(data => {
       const mine = data.filter(s => (s.subjects || []).includes(code));
-      const subName = {}; UNITS.forEach(s2 => subsOf(s2).forEach(u => { subName[u.name.replace(/\s/g, '')] = u.name; }));
-      const parse = s => { const m = String(s.name).match(/(\d+)\s*회\s*[—–-]\s*(.+)$/); const r = m ? m[2].trim() : '';
-        return {no: m ? +m[1] : 0, range: !m ? '그 밖' : r === '전체' ? '전체 범위' : (subName[r.replace(/\s/g, '')] || r), label: m ? m[1] + '회' : s.name.replace(/^사이큐브\s*모의평가\s*/, '')}; };
-      const G = {}; mine.forEach(s => { const p2 = parse(s); (G[p2.range] = G[p2.range] || []).push(Object.assign({}, s, p2)); });
-      const order = Object.keys(G).sort((a, b) => (a === '전체 범위' ? -1 : b === '전체 범위' ? 1 : 0) || String(G[a][0].id).localeCompare(String(G[b][0].id)));
+      // 원장 12/06 「넘버링이 없어 알 길이 없어」: 그 과목 대단원(Ⅰ~Ⅵ)을 다 적고 누르면 펼침 · 안에 소단원 번호(1~32)와 이름 · 그 아래 회
+      const U = []; let no = 0; S0.majors.forEach((m, mi) => m.mids.forEach(d => d.subs.forEach(u => U.push({mi, no: ++no, name: u.name, flat: u.name.replace(/\s/g, '')}))));
+      const parse = s => { const m = String(s.name).match(/(\d+)\s*회\s*[—–-]\s*(.+)$/); const r = m ? m[2].trim().replace(/\s/g, '') : '';
+        return {nth: m ? +m[1] : 0, all: r === '전체', u: U.find(x => x.flat === r) || null, label: m ? m[1] + '회' : s.name.replace(/^사이큐브\s*모의평가\s*/, '')}; };
+      const L = mine.map(s => Object.assign({}, s, parse(s))).sort((a, b) => a.nth - b.nth);
       const mmss2 = t => t ? Math.round(t / 60) + '분' : '';
       const dd = at => new Date(at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'});
       const btn = s => { const n = (s.tries || []).length; return !s.open ? null : s.started ? ['이어 풀기', `#/시험/${s.id}`, 1] : n ? ['새로 풀기', ''] : [window.scIsAdmin && s.status && s.status !== 'published' ? '미리 풀기' : '시작하기', '', 1]; };
+      // 상태 글은 단추가 하는 일 하나만(원장 12/06 「왜 다 제각각이야」): 서버 규칙 exam_pause_allowed = 처음 풀이는 실전이면 못 멈춤 · 두 번째부터는 멈춤 됨
+      const state = s => { const n = (s.tries || []).length, canP = s.pause_ok || n >= 1;
+        if (!s.open) return '닫힘';
+        if (s.paused) return `<span class="pri">멈춰 둠 · 남은 ${mmss2(s.left)}</span>`;
+        if (s.started) return canP ? '푸는 중' : '<span class="pri">푸는 중 · 시간이 흐르고 있음</span>';
+        return canP ? (n ? '다시 풀기 · 중간에 멈출 수 있음' : '중간에 멈출 수 있음') : '실전 · 시작하면 멈출 수 없음'; };
       const card = s => { const b = btn(s), tr = s.tries || [], draft = s.status && s.status !== 'published';
-        const note = [`${s.count}문항`, s.minutes ? s.minutes + '분' : '', s.paused ? `<span class="pri">멈춤 · 남은 ${mmss2(s.left)}</span>` : s.open ? (s.pause_ok ? '나가면 저절로 멈춤' : '실전 · 멈출 수 없음') : '닫힘', s.closes_at ? dd(s.closes_at) + '까지' : ''].filter(Boolean).join(' · ');
-        return `<div class="evc ${draft ? 'draft' : ''}"><div class="evt"><div class="grow"><b>${esc(s.label)}</b>${draft ? ' <span class="evtag">준비 중 · 원장님만 보임</span>' : ''}<div class="exnote">${note}</div></div>
-          ${b ? `<a class="btn ${b[2] ? 'btn-p' : 'btn-s'}" href="${b[1] || 'javascript:void 0'}" ${b[1] ? '' : `data-go="${esc(s.id)}"`}>${b[0]}</a>` : ''}</div>
-          ${tr.length ? `<div class="evh">${tr.map(t => `<div><span class="k">${t.try}번째</span><span>${dd(t.at)}</span><b>${t.score}점</b><span class="grow sub">${t.correct} / ${t.count}${t.secs ? ' · ' + mmss2(t.secs) : ''}</span><a href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${t.try}">답안지</a></div>`).join('')}</div>` : ''}</div>`; };
-      view.innerHTML = head + (order.map(r => `<h2 class="evg">${esc(r)} <span class="sub">${G[r].length}개</span></h2>` + G[r].sort((a, b) => a.no - b.no).map(card).join('')).join('') || '<p class="exnote">이 과목의 학원 모의평가는 아직 없습니다.</p>');
+        const note = [`${s.count}문항 · ${s.minutes || '—'}분`, state(s), s.closes_at ? dd(s.closes_at) + '까지' : ''].filter(Boolean).join(' · ');
+        return `<div class="evr ${draft ? 'draft' : ''}"><div class="grow"><b>${esc(s.label)}</b>${draft ? ' <span class="evtag">준비 중 · 원장님만 보임</span>' : ''}<div class="exnote">${note}</div>
+          ${tr.map(t => `<div class="evh1">${t.try}번째 · ${dd(t.at)} · <b>${t.score}점</b> <span class="sub">(${t.correct}/${t.count})</span> <a href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${t.try}">답안지</a></div>`).join('')}</div>
+          ${b ? `<a class="btn ${b[2] ? 'btn-p' : 'btn-s'}" href="${b[1] || 'javascript:void 0'}" ${b[1] ? '' : `data-go="${esc(s.id)}"`}>${b[0]}</a>` : ''}</div>`; };
+      const todo = s => s.open && (s.started || !(s.tries || []).length);
+      let opened = null; try { opened = JSON.parse(sessionStorage.getItem('sc.evalOpen.' + code) || 'null'); } catch(e){}
+      const isOpen = (k, list) => opened ? !!opened[k] : list.some(todo);   // 처음엔 풀 것이 있는 칸만 펼침 · 그다음엔 누른 대로 기억
+      const box = (k, title, n, inner) => `<details class="ug evm" data-ek="${k}" ${n && isOpen(k, inner.list) ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><b>${title}</b><span class="sub">${n ? n + '개' : '아직 없음'}</span>${inner.list.some(todo) ? '<span class="evdot">풀 것</span>' : ''}</summary>${n ? `<div class="ugl">${inner.html}</div>` : ''}</details>`;
+      const allL = L.filter(s => s.all), other = L.filter(s => !s.all && !s.u);
+      let html = allL.length ? box('all', '전체 범위 <span class="sub">· 모든 단원</span>', allL.length, {list: allL, html: allL.map(card).join('')}) : '';
+      S0.majors.forEach((m, mi) => { const inM = L.filter(s => s.u && s.u.mi === mi);
+        const subs = [...new Set(inM.map(s => s.u.no))].sort((a, b) => a - b);
+        html += box('m' + mi, esc(m.name), inM.length, {list: inM, html: subs.map(nn => { const u = U.find(x => x.no === nn); return `<div class="evsub"><span class="evno">${nn}</span>${esc(u.name)}</div>` + inM.filter(s => s.u.no === nn).map(card).join(''); }).join('')}); });
+      if (other.length) html += box('etc', '그 밖', other.length, {list: other, html: other.map(card).join('')});
+      view.innerHTML = head + (L.length ? html : '<p class="exnote">이 과목의 학원 모의평가는 아직 없습니다.</p>');
+      view.querySelectorAll('details.evm[data-empty]').forEach(d => d.querySelector('summary').addEventListener('click', ev => ev.preventDefault()));
+      view.querySelectorAll('details.evm').forEach(d => d.addEventListener('toggle', () => { const o = {}; view.querySelectorAll('details.evm').forEach(x => { if (x.open) o[x.dataset.ek] = 1; }); try { sessionStorage.setItem('sc.evalOpen.' + code, JSON.stringify(o)); } catch(e){} }));
       view.querySelectorAll('[data-go]').forEach(a => a.onclick = () => window.scExamGo(data.find(s => s.id === a.dataset.go)));
       view.querySelectorAll('[data-vt]').forEach(a => a.addEventListener('click', () => { try { sessionStorage.setItem('sc.exam.view.' + a.dataset.vt, a.dataset.try); } catch(e){} }));
     }).catch(() => {}); return; }
@@ -1003,6 +1021,29 @@ function unitPick(S0, head, arg){
 // 문항은 단원(소단원)으로 묶어 많이 틀린 단원이 위 — 어느 단원을 많이 틀리는지 한눈에. 누르면 펼침 · 단원마다 다시 풀기
 const UPATH = (() => { const m = {}; UNITS.forEach(s2 => s2.majors.forEach(mj => mj.mids.forEach(d => d.subs.forEach(u => { m[u.key] = {subj: s2.name, code: s2.code, major: mj.name, sub: u.name}; })))); return m; })();
 function unitOf(id){ const q = byId[id]; const k = q ? keyOf(q) : ''; return UPATH[k] || {subj: '', code: '', major: '그 밖', sub: q ? UNAME(k) : '그 밖'}; }
+// 단원 나무(원장 12/06 「로마자 Ⅰ~Ⅵ 단원을 다 적고 토글」): 오답노트 · 암기 메모가 같이 씀
+// 대단원 = 접기 칸(수능 통합과학은 Ⅰ~Ⅵ 모두 · 없는 단원은 연한 회색) → 안에 소단원 번호(단원별로 풀기와 같은 1~32) · 이름 → 한 줄씩
+// items = [{key: 단원키, html: 한 줄}] · sk = 펼친 칸을 기억할 이름 · tail(mkey, list) = 대단원 머리 오른쪽에 붙일 것
+function unitTree(items, sk, tail){
+  let open = {}; try { open = JSON.parse(sessionStorage.getItem(sk) || '{}'); } catch(e){}
+  const byKey = {}; items.forEach(x => (byKey[x.key] = byKey[x.key] || []).push(x));
+  let html = '', none = items.filter(x => !UPATH[x.key]);
+  UNITS.forEach(S => {
+    const all = S.majors.map((m, mi) => { const subs = m.mids.flatMap(d => d.subs); return {m, mi, subs, list: subs.flatMap(u => byKey[u.key] || [])}; });
+    if (S.code !== 'IS1' && !all.some(a => a.list.length)) return;
+    let no = 0; const noOf = {}; subsOf(S).forEach(u => { noOf[u.key] = ++no; });
+    if (S.code !== 'IS1') html += `<div class="utsubj">${esc(S.name)}</div>`;
+    all.forEach(a => { if (S.code !== 'IS1' && !a.list.length) return; const k = S.code + ':' + a.mi, n = a.list.length;
+      html += `<details class="ut" data-tk="${esc(k)}" ${n && open[k] ? 'open' : ''} ${n ? '' : 'data-empty'}><summary><span class="utar" aria-hidden="true">›</span><b>${esc(a.m.name)}</b>${n ? `<span class="utn">${n}</span>` : ''}${n && tail ? tail(k, a.list) : ''}</summary>`
+        + (n ? `<div class="utl">${a.subs.filter(u => byKey[u.key]).map(u => `<div class="utsub"><span class="evno">${noOf[u.key]}</span>${esc(u.name)}<span class="sub">${byKey[u.key].length}</span></div>` + byKey[u.key].map(x => x.html).join('')).join('')}</div>` : '') + '</details>'; });
+  });
+  if (none.length) html += `<details class="ut" data-tk="none" ${open.none ? 'open' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>단원 없음</b><span class="utn">${none.length}</span></summary><div class="utl">${none.map(x => x.html).join('')}</div></details>`;
+  return html;
+}
+function wireTree(root, sk){
+  root.querySelectorAll('details.ut[data-empty]').forEach(d => d.querySelector('summary').addEventListener('click', ev => ev.preventDefault()));
+  root.querySelectorAll('details.ut').forEach(d => d.addEventListener('toggle', () => { const o = {}; root.querySelectorAll('details.ut').forEach(x => { if (x.open) o[x.dataset.tk] = 1; }); try { sessionStorage.setItem(sk, JSON.stringify(o)); } catch(e){} }));
+}
 function noteV(tab){
   document.body.classList.remove('done'); crumbSet('오답노트');
   if (tab === '메모'){ location.replace('#/마이/필기장'); return; }
@@ -1020,25 +1061,21 @@ function noteV(tab){
     if (wsub !== '전체') ids = ids.filter(id => whyOf(h[id]) === wsub);
   }
   const label = tab === '틀림' && wsub !== '전체' ? wsub : tab;
-  // 단원 묶음: 소단원 이름 · 문항 수, 많이 틀린 차례(같으면 단원 차례)
-  const G = {}, ord = Object.keys(UPATH);
-  ids.forEach(id => { const u = unitOf(id), k = u.code + ':' + u.sub; (G[k] = G[k] || {u, ids: []}).ids.push(id); });
-  const groups = Object.entries(G).sort((a, b) => b[1].ids.length - a[1].ids.length || ord.indexOf(keyOf(byId[a[1].ids[0]])) - ord.indexOf(keyOf(byId[b[1].ids[0]])));
-  let openK = ''; try { openK = sessionStorage.getItem('sc.noteOpen') || ''; } catch(e){}
-  if (!G[openK]) openK = groups.length ? groups[0][0] : '';
-  const row = id => { const q = byId[id], w = tab === '틀림' ? whyOf(h[id]) : '';
-    return `<a class="nqrow" href="#/문항/${id}"><span>${esc(q['출처'] || id)}</span>${w ? `<span class="why1">${esc(w)}</span>` : ''}</a>`; };
+  const items = ids.map(id => { const q = byId[id], w = tab === '틀림' ? whyOf(h[id]) : '';
+    return {id, key: keyOf(q), html: `<a class="utr" href="#/문항/${id}"><span class="t">${esc(q['출처'] || id)}</span>${w ? `<span class="why1">${esc(w)}</span>` : ''}</a>`}; });
+  const SK = 'sc.noteTree.' + tab;
   view.innerHTML = menu + seg + `
     <div class="check" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0">
       <button class="btn btn-p" id="nGo" ${ids.length ? '' : 'disabled'}>${label} ${ids.length}문항 섞어 풀기</button>
       <label class="opt" style="margin:0"><input type="checkbox" id="nTm"> 타이머</label></div>
-    ${groups.length ? groups.map(([k, g], i) => `<details class="ug" data-uk="${esc(k)}" ${k === openK ? 'open' : ''}><summary><b>${esc(g.u.sub)}</b>${g.u.code && g.u.code !== 'IS1' ? `<span class="sub">${esc(g.u.subj)}</span>` : ''}<span class="ugn">${g.ids.length}</span>
-        <button class="btn btn-s ugo" data-gi="${i}">이 단원 다시 풀기</button></summary><div class="ugl">${g.ids.map(row).join('')}</div></details>`).join('') : '<p class="exnote">아직 없습니다.</p>'}
+    ${items.length ? unitTree(items, SK, (k, list) => `<button class="btn btn-s ugo" data-tk2="${esc(k)}">다시 풀기</button>`) : '<p class="exnote">아직 없습니다.</p>'}
     ${tab === '틀림' ? '<p class="exnote">틀린 문항 · 찍어서 맞힌 문항은 두 번 연달아 (찍지 않고) 맞히면 저절로 빠집니다.</p>' : ''}`;
   view.querySelectorAll('[data-ws]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('sc.noteWhy', a.dataset.ws); } catch(e){} noteV(tab); });
-  view.querySelectorAll('details.ug').forEach(d => d.addEventListener('toggle', () => { if (d.open) try { sessionStorage.setItem('sc.noteOpen', d.dataset.uk); } catch(e){} }));
-  view.querySelectorAll('[data-gi]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const g = groups[+b.dataset.gi][1];
-    startSess(`오답노트 · ${g.u.sub}`, pickIds({ids: g.ids, n: '전부', shuffle: true}), document.getElementById('nTm').checked); });
+  wireTree(view, SK);
+  view.querySelectorAll('[data-tk2]').forEach(b => b.onclick = ev => { ev.preventDefault(); ev.stopPropagation();
+    const [code, mi] = b.dataset.tk2.split(':'), M = SUBJ[code].majors[+mi], keys = new Set(M.mids.flatMap(d => d.subs.map(u => u.key)));
+    const g = items.filter(x => keys.has(x.key)).map(x => x.id);
+    startSess(`오답노트 · ${M.name}`, pickIds({ids: g, n: '전부', shuffle: true}), document.getElementById('nTm').checked); });
   document.getElementById('nGo').onclick = () => startSess(`오답노트 · ${label}`, pickIds({ids, n: '전부', shuffle: true}), document.getElementById('nTm').checked);
 }
 // 푼 기록(원장 12/06 시안 ③): 날짜로 묶고 한 줄 = 무엇 · 몇 문항 · 맞힘 · 답안지. 종류 꼬리표 · 틀림 칸 · 「↳ 2번째」 줄은 뺌. 끝내지 않은 테스트는 맨 아래 접어 둠
@@ -1152,20 +1189,17 @@ function notebookV(){
     const w = qtxt.trim(), wl = w.toLowerCase();
     const list = items.filter(x => (!tag || x.tags.includes(tag)) && (!wl || (x.t + ' ' + x.units.join(' ') + ' ' + (x.n.qids || []).map(q => byId[q] ? (byId[q]['문제'] || '').replace(/<[^>]+>/g, ' ') : '').join(' ')).toLowerCase().includes(wl)));
     view.querySelectorAll('.nbtag').forEach(b => b.classList.toggle('on', b.dataset.tag === tag));
-    // 폴더 = 소단원(위에 대단원 이름) · 단원 차례대로 · 연결된 문제가 없는 메모는 맨 끝 「단원 없음」
-    const F = {}; list.forEach(x => (x.us.length ? x.us : [{code: '', subj: '', major: '', sub: '단원 없음'}]).forEach(u => { const k = u.code + ':' + u.sub; (F[k] = F[k] || {u, l: []}).l.push(x); }));
-    const keys = Object.keys(F).sort((a, b) => { const i = ord.indexOf(a), j = ord.indexOf(b); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j); });
-    let lastMajor = null;
-    const row = x => { const body = x.t.split('\n').slice(x.n.title ? 0 : 1).join(' '); const first = (x.n.qids || []).find(q => byId[q]);
-      return `<div class="nbr"><a href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}"><b>${hl(x.title, w)}</b> <span class="sub">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'}) : ''}</span>
-        ${body ? `<div class="nbp">${hl(body.slice(0, 80), w)}</div>` : ''}</a><button class="nbdel" data-del="${x.k}" title="이 메모 지우기" aria-label="이 메모 지우기">지우기</button></div>`; };
+    // 대단원 접기 → 소단원 번호 · 이름 → 메모 한 줄(제목 · 날짜) — 원장 12/06 「카드로 만들지 말고 한 줄」. 여러 단원에 걸친 메모는 각 단원에
+    const rows = [];
+    list.forEach(x => { const first = (x.n.qids || []).find(q => byId[q]);
+      const line = `<div class="utr"><a class="t" href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}">${hl(x.title, w)}</a><span class="d">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'}).replace(/\.\s?/g, '/').replace(/\/$/, '') : ''}</span><button class="utx" data-del="${x.k}" title="이 메모 지우기" aria-label="이 메모 지우기">✕</button></div>`;
+      const keys = [...new Set((x.n.qids || []).filter(q => byId[q]).map(q => keyOf(byId[q])))];
+      (keys.length ? keys : ['']).forEach(k => rows.push({key: k, html: line})); });
     document.getElementById('nbList').innerHTML = !items.length ? '<p class="exnote">아직 메모가 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'
-      : !list.length ? '<p class="exnote">찾는 메모가 없어요.</p>'
-      : keys.map(k => { const f = F[k], mj = f.u.code ? `${f.u.code === 'IS1' ? '' : f.u.subj + ' · '}${f.u.major}` : '';
-          const hd = mj && mj !== lastMajor ? `<div class="nbmaj">${esc(mj)}</div>` : ''; lastMajor = mj || lastMajor;
-          return hd + `<details class="ug" data-fk="${esc(k)}" ${shut[k] && !w && !tag ? '' : 'open'}><summary><b>${esc(f.u.sub)}</b><span class="sub">${f.l.length}</span></summary><div class="ugl">${f.l.map(row).join('')}</div></details>`; }).join('');
+      : !list.length ? '<p class="exnote">찾는 메모가 없어요.</p>' : unitTree(rows, w || tag ? 'sc.nbTreeQ' : 'sc.nbTree');
+    if (w || tag) document.querySelectorAll('#nbList details.ut:not([data-empty])').forEach(d => d.open = true);   // 찾을 때는 다 펼침
+    wireTree(document.getElementById('nbList'), w || tag ? 'sc.nbTreeQ' : 'sc.nbTree');
     view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; }));
-    view.querySelectorAll('details[data-fk]').forEach(d => d.addEventListener('toggle', () => { if (w || tag) return; if (d.open) delete shut[d.dataset.fk]; else shut[d.dataset.fk] = 1; try { sessionStorage.setItem('sc.nbShut', JSON.stringify(shut)); } catch(e){} }));
     view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const k = b.dataset.del, n = loadNotes()[k]; if (!n || !confirm(`「${noteTitle(n)}」 메모를 지울까요?`)) return;
       saveNote(k, Object.assign({}, n, {del: true, t: new Date().toISOString()})); const i = items.findIndex(x => x.k === k); if (i >= 0) items.splice(i, 1); draw(); });
   };
@@ -1233,6 +1267,7 @@ function route(){
   const p = h.split('/'), kind = p[1], arg = p[2];
   document.body.classList.toggle('athome', !kind);
   // 목록 화면은 가운데 좁은 기둥(600px · 한 줄 40자 안 — WCAG 1.4.8 · 원장 12/06 「가로로 너무 길어」)
+  view.classList.toggle('wide', kind === '과목' && (!p[3] || p[3] === '단원'));
   view.classList.toggle('nar', kind === '오답노트' || (kind === '마이' && arg === '필기장') || (kind === '과목' && p[3] === '평가') || (kind === '시험' && !arg));
   // 화면이 바뀌면 패널은 닫는다. 단 문항 → 문항으로 넘길 때 열어 둔 메모 · 답안지 · 커뮤니티 · AI 창은 그대로 둔다(원장 11/29 F6)
   // 받은 시험 복습(#/시험/…/답안지/번호)에서 문항을 넘길 때도 창 유지(원장 11/29 · D-810)

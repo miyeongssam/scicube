@@ -963,10 +963,11 @@ function subjectV(code, tab, arg){
       const state = s => !s.open ? '닫힘' : '';
       // 원장 12/06 시안 ⑩ ①: 푸는 중인 풀이는 끝낸 기록 아래 따로 한 줄(몇 번째 · 남은 시간 · 고른 답) — 1번째 답이 이어지는 것처럼 보이지 않게
       const live = s => s.open && s.started ? `<div class="evlive"><span><b>${s.now_try || (s.tries || []).length + 1}번째 · 푸는 중</b> · ${mmss2(s.left) || '0분'} 남음 · 고른 답 ${s.now_done || 0}/${s.count}</span><a class="btn btn-p" href="#/시험/${esc(s.id)}">이어 풀기</a></div>` : '';
-      const card = s => { const b = btn(s), tr = s.tries || [], draft = s.status && s.status !== 'published';
+      // 원장 12/06 「한 줄로 하면 깔끔하잖아」: 회 · 문항 · 시간 · 마지막 풀이 기록을 한 줄에(좁으면 저절로 다음 줄) · 기록이 여럿이면 마지막 것만(몇 번째인지 적혀 있음)
+      const card = s => { const b = btn(s), tr = s.tries || [], last = tr[tr.length - 1], draft = s.status && s.status !== 'published';
         const note = [`${s.count}문항 · ${s.minutes || '—'}분`, state(s), s.closes_at ? dd(s.closes_at) + '까지' : ''].filter(Boolean).join(' · ');
-        return `<div class="evr ${draft ? 'draft' : ''}"><div class="grow"><b>${esc(s.label)}</b>${draft ? ' <span class="evtag">준비 중 · 원장님만 보임</span>' : ''}<div class="exnote">${note}</div>
-          ${tr.map(t => `<div class="evh1">${t.try}번째 · ${dd(t.at)} · <b>${t.score}점</b> <span class="sub">(${t.correct}/${t.count})</span> <a href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${t.try}">답안지</a></div>`).join('')}${live(s)}</div>
+        return `<div class="evr ${draft ? 'draft' : ''}"><div class="grow"><div class="evline"><b>${esc(s.label)}</b>${draft ? '<span class="evtag">준비 중 · 원장님만 보임</span>' : ''}<span class="exnote">${note}</span>
+          ${last ? `<span class="evh1">${last.try}번째 · ${dd(last.at)} · <b>${last.score}점</b> <span class="sub">(${last.correct}/${last.count})</span> <a href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${last.try}">답안지</a></span>` : ''}</div>${live(s)}</div>
           ${b ? `<a class="btn ${b[2] ? 'btn-p' : 'btn-s'}" href="${b[1] || 'javascript:void 0'}" ${b[1] ? '' : `data-go="${esc(s.id)}"`}>${b[0]}</a>` : ''}</div>`; };
       const todo = s => s.open && (s.started || !(s.tries || []).length);
       let opened = null; try { opened = JSON.parse(sessionStorage.getItem('sc.evalOpen.' + code) || 'null'); } catch(e){}

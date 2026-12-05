@@ -48,7 +48,8 @@ window.scSync = (function () {
     }
   }
 
-  const putExam = rows => put('sc.examAtt', rows.filter(r => r.set_id).map(r => ({ q: r.question_id, ok: !!r.correct, at: r.solved_at })));
+  // 시험 풀이: c = 줄 열쇠(client_id) · p = 고른 답(없으면 안 씀) · why · guess = 답안지에서 고른 「왜 틀렸나」 · 찍어서 맞힘(원장 12/06 ②)
+  const putExam = rows => put('sc.examAtt', rows.filter(r => r.set_id).map(r => ({ q: r.question_id, ok: !!r.correct, at: r.solved_at, c: r.client_id, p: r.picked == null ? null : r.picked, why: (r.marks || {}).why || '', guess: !!(r.marks || {}).guess })));
 
   async function pull() {
     const [rows, ms, notes] = await Promise.all([
@@ -173,7 +174,7 @@ window.scSync = (function () {
       else await sb.from('user_notes').delete().eq('user_id', uid).eq('question_id', qid);
     },
     // 시험을 낸 뒤 오답노트 · 정답률을 바로 맞춘다
-    async exams() { if (!uid) return; try { putExam(await all('attempts', 'question_id,correct,solved_at,set_id', 'solved_at')); } catch (e) {} },
+    async exams() { if (!uid) return; try { putExam(await all('attempts', 'question_id,picked,correct,marks,client_id,solved_at,set_id', 'solved_at')); } catch (e) {} },
     async stats(qid) { const { data } = await sb.rpc('question_stats', { p_id: qid }); return data; }
   };
 })();

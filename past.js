@@ -43,14 +43,17 @@
   };
 
   // ───── 목록 ─────
-  async function listV(chipArg) {
-    const V = view(); if (window.crumbSet) crumbSet('기출 모의고사');
+  // host = 과목 화면 탭 안의 칸(원장 12/06 ⑤ — 수능 통합과학 「기출 모의고사」 탭에서 화면이 통째로 바뀌지 않게). 그때는 제목 · 과목 칩 줄 없이 그 과목만
+  async function listV(chipArg, host) {
+    const V = host || view(); if (!host && window.crumbSet) crumbSet('기출 모의고사');
+    const H1 = host ? '' : '<h1>기출 모의고사</h1>';
     document.body.classList.remove('done');
-    V.innerHTML = '<h1>기출 모의고사</h1><p class="exnote">불러오는 중…</p>';
+    V.innerHTML = H1 + '<p class="exnote">불러오는 중…</p>';
     let all;
-    try { all = await rows(); } catch (e) { V.innerHTML = '<h1>기출 모의고사</h1><p class="exnote">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+    try { all = await rows(); } catch (e) { V.innerHTML = H1 + '<p class="exnote">목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
+    if (host && !host.isConnected) return;
     const s = st();
-    if (chipArg && SUBJ_CHIPS.includes(chipArg)) { s.s = chipArg; s.m = '전체'; save(s); history.replaceState(null, '', '#/기출'); }
+    if (chipArg && SUBJ_CHIPS.includes(chipArg) && (host ? s.s !== chipArg : true)) { s.s = chipArg; s.m = '전체'; save(s); if (!host) history.replaceState(null, '', '#/기출'); }
     const has = new Set(all.map(r => r.chip));
     const draw = () => {
       const base = all.filter(r => (s.s === '전체' || r.chip === s.s) && (s.g === '전체' || r.grade === s.g));
@@ -59,9 +62,9 @@
       const years = [...new Set(all.map(r => r.year))].sort((a, b) => b - a);
       const list = base.filter(r => (s.y === '전체' || r.year === +s.y) && (s.m === '전체' || r.month === +s.m) && (s.e === '전체' || r.exam === s.e));
       const chips = (key, vals, fmt, muted) => vals.map(v => `<button class="pchip ${String(s[key]) === String(v) ? 'on' : ''} ${muted && muted(v) ? 'muted' : ''}" data-k="${key}" data-v="${esc(v)}">${esc(fmt ? fmt(v) : v)}</button>`).join('');
-      V.innerHTML = `<h1>기출 모의고사</h1>
+      V.innerHTML = `${H1}
         <div class="pfilter">
-          <div class="prow"><span class="plab">과목</span><div class="pchips">${chips('s', ['전체'].concat(SUBJ_CHIPS), null, v => v !== '전체' && !has.has(v))}</div></div>
+          ${host ? '' : `<div class="prow"><span class="plab">과목</span><div class="pchips">${chips('s', ['전체'].concat(SUBJ_CHIPS), null, v => v !== '전체' && !has.has(v))}</div></div>`}
           <div class="prow"><span class="plab">학년</span><div class="pchips">${chips('g', ['전체', '고1', '고2', '고3'])}</div></div>
           <div class="prow"><span class="plab">시행연도</span><div class="pchips">${chips('y', ['전체'].concat(years))}</div></div>
           <div class="prow"><span class="plab">시행 월</span><div class="pchips">${chips('m', ['전체'].concat(months), v => v === '전체' ? v : v + '월')}</div></div>
@@ -159,4 +162,5 @@
 
   window.scPast = (p) => { if (p[2] === '풀기' && p[3]) return solveV(p[3]); return listV(p[2]); };
   window.scPastReset = () => { rowsCache = null; };
+  window.scPastList = (host, chip) => listV(chip, host);
 })();

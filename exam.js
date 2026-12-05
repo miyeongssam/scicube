@@ -164,7 +164,8 @@
     if (window.scImg) { x.items.forEach(q => window.scImg.warm(fix(q.stem))); await window.scImg.ready(fix((x.items[startAt || 0] || x.items[0]).stem)); }
     const akey = key(id, x.try), skey = akey + '.s';
     const d = x.draft || {}, ans = Object.assign({}, d.answers || {}, getJ(akey)), secs = Object.assign({}, d.seconds || {}, getJ(skey));
-    const xkey = akey + '.x', strike = getJ(xkey);   // 줄 그은 선지 {문항: [번호…]} — 이 기기에만(원장 11/10 U6)
+    const xkey = akey + '.x', strike = getJ(xkey);
+    const bkey = akey + '.b', bmark = getJ(bkey);   // 보기 ㄱ·ㄴ·ㄷ ○✕ {문항: {ㄱ: 'o'|'x'}} — 단원별 풀기와 같은 단추(원장 12/06 ①)   // 줄 그은 선지 {문항: [번호…]} — 이 기기에만(원장 11/10 U6)
     let cur = 0;
     v().innerHTML = `<h1>${e(x.name)}${x.try > 1 ? ` <span class="exnote">${x.try}회 풀이</span>` : ''}</h1>
       <div class="exhead"><span class="extime" id="exT"></span><span class="exnote" id="exC"></span>
@@ -201,6 +202,17 @@
         putJ(akey, ans);
         P.querySelectorAll('.ch').forEach(d => d.classList.toggle('sel', ans[q.id] === +d.dataset.k));
         paintBar(); sheetSync();
+      });
+      // 보기 ㄱ·ㄴ·ㄷ 앞 ○✕ 단추 — 줄 아무 데나 누르면 처음 ○, 그다음 ○ ↔ ✕ (app.js 단원별 풀기와 같음)
+      const bm = bmark[q.id] = bmark[q.id] || {};
+      P.querySelectorAll('.bogi > div:not(.bt)').forEach(d => {
+        const m = d.textContent.match(/^([ㄱㄴㄷㄹ])\./); if (!m) return;
+        d.classList.add('bl');
+        d.innerHTML = `<button class="oxb"></button><span class="bt2">${d.innerHTML}</span>`;
+        const b = d.querySelector('.oxb');
+        const paintB = () => { const w = bm[m[1]] || ''; b.className = 'oxb ' + w; b.textContent = w === 'x' ? '✕' : w === 'o' ? '○' : ''; };
+        d.onclick = () => { bm[m[1]] = bm[m[1]] === 'o' ? 'x' : 'o'; putJ(bkey, bmark); paintB(); };
+        paintB();
       });
       // 아이콘 6개(북마크 · ? · 메모 · 답안지 · 커뮤니티 · AI) — 단원별 풀기와 같은 부품 · 같은 동작(원장 11/30)
       if (U){ U.wireItem(q.id, sheetOpen); U.refreshPanel(q.id, sheetOpen); }
@@ -249,7 +261,7 @@
         return;
       }
       closeAsk(); resetList();
-      try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); } catch (y) {}
+      try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); localStorage.removeItem(bkey); } catch (y) {}
       setViewTry(id, x.try); cache = null;
       if (window.scSync.exams) window.scSync.exams();
       location.hash = `#/시험/${id}/답안지`;
@@ -288,7 +300,7 @@
          ['그만두기', () => modal('이번 풀이를 지울까요?', '<p class="exnote">고른 답과 시간이 모두 지워집니다. 다음에 들어오면 처음부터 풉니다.</p>',
             [['돌아가기', () => take(id, false, at)], ['지우고 나가기', async () => {
               await sb.rpc('exam_quit', { p_set: id }); resetList();
-              try { localStorage.removeItem(akey); localStorage.removeItem(skey); } catch (y) {}
+              try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); localStorage.removeItem(bkey); } catch (y) {}
               location.hash = '#/시험'; }, true]])],
          ['나중에 이어 풀기', () => { location.hash = '#/시험'; }, true]]);
     };
@@ -392,6 +404,7 @@
       <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(t, window.chHead(q.stem)) : (window.chHTML || e)(t)}</span></div>`).join('')}</div>
       <div class="after">
         ${U.resultHTML(q.ok, q.picked ? '' : ' <span class="sub">답을 쓰지 않았습니다</span>')}
+        <div class="why" id="exWhy"></div>
         <div class="stat" id="stat">${U.statInner(q.id, q.seconds, times)}</div>
         ${U.solHTML({ explain: q.explain ? fix(q.explain) : '', bogi: q.bogi ? fix(q.bogi) : '', more: q.more ? fix(q.more) : '', rel: U.relHTML(q.id) })}
         ${U.tailHTML(q.id)}
@@ -399,6 +412,7 @@
           ${prev ? `<a class="btn btn-s" href="${href(prev)}">‹ 이전 문항</a>` : '<span></span>'}
           <a class="btn btn-p" href="#/시험/${e(id)}/답안지">답안지로</a>
           ${next ? `<a class="btn btn-s" href="${href(next)}">다음 문항 ›</a>` : '<span></span>'}</div></div>`;
+    whyChips(id, r, q);
     U.wireItem(q.id, window.scExamSheet);
     U.fillStats(q.id);
     if (U.reopenPending) U.reopenPending(q.id, window.scExamSheet);   // 넘겨도 열어 둔 창 그대로(D-810)
@@ -407,6 +421,32 @@
       setWrongOnly(true);
       if (q.ok && firstBad) location.hash = href(firstBad); else reviewItem(id, no);
     };
+  }
+
+  // 답안지 「왜 틀렸나요?」(원장 12/06 ②): 틀림 = 개념 몰랐음 · 실수 · 시간 부족, 맞힘 = 찍어서 맞힘. 답을 안 쓴 문항(시간이 끝남)은 저절로 「시간 부족」
+  // 서버 attempts 그 줄(client_id = exam-시험[-t회]-문항)의 marks 에 적는다 → 다른 기기 · 오답노트 까닭별 탭에도 같이(sync.js sc.examAtt)
+  const examMark = (id, t, qid) => {
+    const c = 'exam-' + id + (t > 1 ? '-t' + t : '') + '-' + qid;
+    let all = []; try { all = JSON.parse(localStorage.getItem('sc.examAtt') || '[]'); } catch (x) {}
+    return { c, all, row: all.find(a => a.c === c) };
+  };
+  function whyChips(id, r, q) {
+    const box = document.getElementById('exWhy'); if (!box) return;
+    const { c, all, row } = examMark(id, r.try, q.id);
+    const m = row ? { why: row.why || '', guess: !!row.guess } : { why: '', guess: false };
+    const why = m.why || (!q.ok && !q.picked ? '시간 부족' : '');
+    const chip = (attr, val, on, txt) => `<button class="chip ${on ? 'on' : ''}" data-${attr}="${e(val)}">${e(txt || val)}</button>`;
+    box.innerHTML = q.ok ? chip('guess', '1', m.guess, '찍어서 맞힘')
+      : `<span class="sub">왜 틀렸나요?</span>${['개념 몰랐음', '실수', '시간 부족'].map(w => chip('why', w, why === w)).join('')}`;
+    const save = patch => {
+      const nm = Object.assign({ why, guess: m.guess }, patch);
+      if (row) Object.assign(row, nm); else all.push(Object.assign({ q: q.id, ok: !!q.ok, at: r.at, c, p: q.picked || null }, nm));
+      try { localStorage.setItem('sc.examAtt', JSON.stringify(all)); } catch (x) {}
+      sb.from('attempts').update({ marks: { why: nm.why, guess: nm.guess } }).eq('client_id', c).then(() => {}, () => {});
+      whyChips(id, r, q);
+    };
+    box.querySelectorAll('[data-why]').forEach(b => b.onclick = () => save({ why: why === b.dataset.why ? '' : b.dataset.why }));
+    box.querySelectorAll('[data-guess]').forEach(b => b.onclick = () => save({ guess: !m.guess }));
   }
 
   // 시험을 보는 중에 다른 화면으로 갈 때(검토 L2) — app.js route 가 먼저 묻는다. true 면 가도 됨

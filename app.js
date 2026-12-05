@@ -87,16 +87,24 @@ function conceptListHTML(){
   let html = `<input class="search" id="find" placeholder="개념 찾기 (예: 내성, 엘니뇨)">`;
   (window.SC_UNITS || []).forEach(s2 => {
     const part = s2.majors.map(m => { const subs = m.mids.flatMap(d => d.subs).filter(u => at[u.key]);
-      return subs.length ? `<h3 class="cgm">${esc(m.name)}</h3>` + subs.map(u => `<div class="group"><h4 class="cgs">${esc(u.name)}</h4>${chips(at[u.key])}</div>`).join('') : ''; }).join('');
-    if (part) html += `<h2 class="exh2">${esc(s2.name)}</h2>` + part;
+      return subs.length ? `<div class="cgmaj"><h3 class="cgm">${esc(m.name)}</h3>` + subs.map(u => `<div class="group"><h4 class="cgs">${esc(u.name)}</h4>${chips(at[u.key])}</div>`).join('') + '</div>' : ''; }).join('');
+    if (part) html += `<section class="cgsec"><h2 class="exh2">${esc(s2.name)}</h2>` + part + '</section>';
   });
   const rest = Object.keys(at).filter(k => !(window.SC_UNITS || []).some(s2 => subsOf(s2).some(u => u.key === k))).flatMap(k => at[k]);
-  if (rest.length) html += `<h2 class="exh2">그 밖의 개념</h2>` + chips(rest);
+  if (rest.length) html += `<section class="cgsec"><h2 class="exh2">그 밖의 개념</h2><div class="cgmaj"><div class="group">` + chips(rest) + '</div></div></section>';
+  html += '<p class="exnote" id="findNone" style="display:none">찾는 개념이 없어요.</p>';
   return html;
 }
 function wireFind(){
   const f = document.getElementById('find');
-  if (f) f.oninput = () => document.querySelectorAll('.chip[data-k]').forEach(ch => ch.style.display = ch.dataset.k.includes(f.value.trim()) ? '' : 'none');
+  // 검색어가 든 개념이 없는 소단원 · 대단원 · 과목 이름은 숨긴다(원장 12/06 ⑦)
+  if (f) f.oninput = () => {
+    const w = f.value.trim(), hide = (el, off) => el.style.display = off ? 'none' : '';
+    document.querySelectorAll('.chip[data-k]').forEach(ch => hide(ch, !ch.dataset.k.includes(w)));
+    const any = el => [...el.querySelectorAll('.chip[data-k]')].some(ch => ch.style.display !== 'none');
+    document.querySelectorAll('.group, .cgmaj, .cgsec').forEach(el => hide(el, !any(el)));
+    const none = document.getElementById('findNone'); if (none) hide(none, !w || any(document.getElementById('view')));
+  };
 }
 // #/목록/개념 = 개념 카드 목록. 그 밖의 옛 주소(#/목록)는 홈으로
 function home(tab){
@@ -693,12 +701,17 @@ function loadExamAtt(){ try { return JSON.parse(localStorage.getItem('sc.examAtt
 function solveLog(){
   const h = {};
   loadAttempts().forEach(a => (h[a['문항']] = h[a['문항']] || []).push({ok: !!a['맞음'], at: a['날짜'], why: a['까닭'] || '', guess: !!a['찍음'], ease: a['쉬움'] || ''}));
-  loadExamAtt().forEach(a => (h[a.q] = h[a.q] || []).push({ok: !!a.ok, at: a.at}));
+  loadExamAtt().forEach(a => (h[a.q] = h[a.q] || []).push({ok: !!a.ok, at: a.at, why: a.why || (!a.ok && a.c && a.p == null ? '시간 부족' : ''), guess: !!a.guess, exam: true}));   // 시험에서 답을 안 쓴 문항 = 시간 부족(원장 12/06 ②)
   Object.values(h).forEach(l => l.sort((x, y) => String(x.at).localeCompare(String(y.at))));
   return h;
 }
 // 오답노트: 한 번이라도 틀렸고, 마지막 두 번을 연달아 맞히지 않은 문항(두 번 연달아 맞히면 저절로 빠짐 — D-489)
-function wrongIds(h){ return Object.keys(h).filter(id => byId[id] && h[id].some(x => !x.ok) && !(h[id].length >= 2 && h[id].slice(-2).every(x => x.ok))); }
+// 찍어서 맞힘도 틀린 문항에 넣는다(원장 12/06 ③) — 두 번 연달아 「찍지 않고」 맞히면 빠짐
+const isBad = x => !x.ok || x.guess;
+function wrongIds(h){ return Object.keys(h).filter(id => byId[id] && h[id].some(isBad) && !(h[id].length >= 2 && h[id].slice(-2).every(x => !isBad(x)))); }
+// 까닭(오답노트 틀린 문항 탭): 가장 최근에 틀린(찍은) 풀이 기준
+const WHY_TABS = ['개념 몰랐음', '실수', '시간 부족', '찍어서 맞힘', '까닭 안 고름'];
+function whyOf(l){ const x = [...(l || [])].reverse().find(isBad); return !x ? '' : x.ok ? '찍어서 맞힘' : (x.why || '까닭 안 고름'); }
 // 다시 볼 날(U9 · 원장 11/10): 틀림 · 찍어서 맞힘 = 다음 날, 맞힘 + 「다시 볼 때」 쉬움 7일 · 보통 3일 · 어려움 1일. 그 날이 되면 오늘의 문항에 먼저 나온다
 const EASE_DAYS = {'쉬움': 7, '보통': 3, '어려움': 1};
 function dueDay(l){ const x = l && l[l.length - 1]; if (!x) return null; const d = !x.ok || x.guess ? 1 : EASE_DAYS[x.ease]; if (!d) return null;
@@ -902,9 +915,9 @@ function subjectV(code, tab, arg){
   const S0 = SUBJ[code] || SUBJ.IS1; code = S0.code; tab = tab || '단원';
   document.body.classList.remove('done'); crumbSet(S0.name);
   const sibs = S0.group === '통합' ? [] : UNITS.filter(s => s.group === S0.group);
-  // 기출 모의고사는 따로 한 페이지(#/기출 · D-809) — 수능 통합과학 탭은 그 페이지를 통합과학 칩으로 열고, 새 과목(물리 · 화학 · 생명)은 모의고사가 없어 탭을 뺌
-  if (tab === '기출'){ location.replace(code === 'IS1' ? '#/기출/통합과학' : '#/과목/' + code); return; }
-  const tabs = [['단원', '단원별로 풀기']].concat(code === 'IS1' ? [['기출', '기출 모의고사']] : []).concat([['평가', '학원 모의평가'], ['개념', '개념 카드'], ['영상', '개념 영상']]).concat(window.scIsAdmin ? [['학교', '학교 기출 · 관리자만']] : []);
+  // 기출 모의고사(D-809 목록 · 원장 12/06 ⑤): 수능 통합과학 탭 맨 끝 · 누르면 화면이 바뀌지 않고 이 탭 안에 통합과학 회차 목록. 새 과목(물리 · 화학 · 생명)은 모의고사가 없어 탭을 뺌
+  if (tab === '기출' && code !== 'IS1'){ location.replace('#/과목/' + code); return; }
+  const tabs = [['단원', '단원별로 풀기'], ['평가', '학원 모의평가'], ['개념', '개념 카드'], ['영상', '개념 영상']].concat(window.scIsAdmin ? [['학교', '학교 기출 · 관리자만']] : []).concat(code === 'IS1' ? [['기출', '기출 모의고사']] : []);
   const head = `${sibs.length ? `<div class="chips" style="margin-bottom:8px">${sibs.map(s => `<a class="chip ${s.code === code ? 'on' : ''}" href="#/과목/${s.code}">${esc(s.name)}</a>`).join('')}</div>` : ''}
     <h1>${esc(S0.name)}</h1><div class="menu">${tabs.map(([k, t]) => `<a class="${k === tab ? 'on' : ''}" href="#/과목/${code}/${k}">${t}</a>`).join('')}</div>`;
   if (tab === '단원') return unitPick(S0, head, arg);
@@ -918,21 +931,8 @@ function subjectV(code, tab, arg){
       view.querySelectorAll('[data-go]').forEach(a => a.onclick = () => window.scExamGo(data.find(s => s.id === a.dataset.go)));
     }).catch(() => {}); return; }
   if (tab === '기출'){
-    // 기출 머리 글은 과목마다(원장 11/04 ⑦). 40분 · 25문항 · 50점은 수능 통합과학만(D-486). 2022 선택과목은 아직 시행된 학평 · 모평 · 수능이 없다
-    if (code !== 'IS1'){ view.innerHTML = head + '<p class="exnote">이 과목은 아직 시행된 시험(학평 · 모평 · 수능)이 없습니다. 시험이 시행되면 여기에 회차별로 생깁니다.</p>'; return; }
-    const M = {'학평': {'고1': [3, 6, 9, 11], '고2': [3, 6, 9, 11], '고3': [3, 5, 7, 10]}, '모평': {'고3': [6, 9]}, '수능': {'고3': [11]}};
-    const st = Object.assign({e: '학평', g: '고2'}, (() => { try { return JSON.parse(sessionStorage.getItem('sc.gichul') || '{}'); } catch(e){ return {}; } })());
-    if (!M[st.e][st.g]) st.g = Object.keys(M[st.e])[0];
-    const months = M[st.e][st.g], years = [2026, 2025, 2024];
-    view.innerHTML = head + `<div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end">
-        <div><div class="sub">시험</div><span class="exseg">${['학평', '모평', '수능'].map(x => `<a href="javascript:void 0" data-ge="${x}" class="${x === st.e ? 'on' : ''}">${{학평: '학평(교육청)', 모평: '모평(평가원)', 수능: '수능'}[x]}</a>`).join('')}</span></div>
-        <div><div class="sub">학년</div><span class="exseg">${['고1', '고2', '고3'].map(x => `<a href="javascript:void 0" data-gg="${x}" class="${x === st.g ? 'on' : ''} ${M[st.e][x] ? '' : 'muted'}">${x}</a>`).join('')}</span></div>
-        <div class="sub" style="padding-bottom:6px">시험 시간 40분 · 25문항 · 50점 만점</div></div>
-      <table class="extab" style="margin-top:12px"><thead><tr><th>시행연도</th>${months.map(m => `<th>${m}월</th>`).join('')}</tr></thead>
-      <tbody>${years.map(y => `<tr><td>${y}</td>${months.map(() => '<td class="muted">준비 중</td>').join('')}</tr>`).join('')}</tbody></table>
-      <p class="exnote">모의고사 회차 문항을 올리면 칸마다 [풀기] · 내 점수가 생깁니다.</p>`;
-    view.querySelectorAll('[data-ge]').forEach(a => a.onclick = () => { st.e = a.dataset.ge; sessionStorage.setItem('sc.gichul', JSON.stringify(st)); subjectV(code, '기출'); });
-    view.querySelectorAll('[data-gg]').forEach(a => a.onclick = () => { if (!M[st.e][a.dataset.gg]) return; st.g = a.dataset.gg; sessionStorage.setItem('sc.gichul', JSON.stringify(st)); subjectV(code, '기출'); });
+    view.innerHTML = head + '<div id="pastBox"></div>';
+    if (window.scPastList) window.scPastList(document.getElementById('pastBox'), '통합과학');
     return;
   }
   view.innerHTML = head + `<p class="exnote">${tab === '영상' ? '개념 설명 영상을 준비하고 있습니다.' : '학교 기출은 원장님 화면에만 보입니다. 준비 중입니다.'}</p>`;
@@ -985,14 +985,24 @@ function noteV(tab){
   const h = solveLog(), lists = {'틀림': wrongIds(h), '헷갈림': [...loadSet('sc.unsure')].filter(id => byId[id]), '북마크': [...loadSet('sc.bm')].filter(id => byId[id])};
   const menu = `<h1>오답노트</h1><div class="menu"><a class="${tab === '이력' ? 'on' : ''}" href="#/오답노트/이력">문제풀이 이력</a>${Object.keys(lists).map(k => `<a class="${k === tab ? 'on' : ''}" href="#/오답노트/${k}">${k === '틀림' ? '틀린 문항' : k} ${lists[k].length}</a>`).join('')}</div>`;
   if (tab === '이력') return histV(menu);
-  const ids = lists[tab] || [];
-  view.innerHTML = menu + `
+  let ids = lists[tab] || [], wsub = '전체', seg = '';
+  if (tab === '틀림'){   // 까닭별 탭(원장 12/06 ③): 전체 · 개념 몰랐음 · 실수 · 시간 부족 · 찍어서 맞힘 (· 까닭 안 고름)
+    const cnt = {}; ids.forEach(id => { const w = whyOf(h[id]); cnt[w] = (cnt[w] || 0) + 1; });
+    try { wsub = sessionStorage.getItem('sc.noteWhy') || '전체'; } catch(e){}
+    if (wsub !== '전체' && !cnt[wsub]) wsub = '전체';
+    const tabs = ['전체'].concat(WHY_TABS.filter(w => w !== '까닭 안 고름' || cnt[w]));
+    seg = `<div class="chips" style="margin:8px 0">${tabs.map(w => `<a href="javascript:void 0" class="chip ${w === wsub ? 'on' : ''} ${w !== '전체' && !cnt[w] ? 'muted' : ''}" data-ws="${w}">${w} ${w === '전체' ? ids.length : cnt[w] || 0}</a>`).join('')}</div>`;
+    if (wsub !== '전체') ids = ids.filter(id => whyOf(h[id]) === wsub);
+  }
+  const label = tab === '틀림' && wsub !== '전체' ? wsub : tab;
+  view.innerHTML = menu + seg + `
     <div class="check" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0">
-      <button class="btn btn-p" id="nGo" ${ids.length ? '' : 'disabled'}>${tab} ${ids.length}문항 섞어 풀기</button>
+      <button class="btn btn-p" id="nGo" ${ids.length ? '' : 'disabled'}>${label} ${ids.length}문항 섞어 풀기</button>
       <label class="opt" style="margin:0"><input type="checkbox" id="nTm"> 타이머</label></div>
-    ${tab === '틀림' ? '<p class="exnote">틀린 문항은 두 번 연달아 맞히면 저절로 빠집니다.</p>' : ''}
-    ${ids.length ? qRows(ids, tab === '틀림' ? id => { const l = h[id] || []; const w = [...l].reverse().find(x => x.why); return `틀림 ${l.filter(x => !x.ok).length}번 · 최근 ${l.slice(-3).map(x => x.ok ? '○' : '✕').join('')}${w ? ' · ' + w.why : ''}`; } : null) : '<p class="exnote">아직 없습니다.</p>'}`;
-  document.getElementById('nGo').onclick = () => startSess(`오답노트 · ${tab}`, pickIds({ids, n: '전부', shuffle: true}), document.getElementById('nTm').checked);
+    ${tab === '틀림' ? '<p class="exnote">틀린 문항 · 찍어서 맞힌 문항은 두 번 연달아 (찍지 않고) 맞히면 저절로 빠집니다.</p>' : ''}
+    ${ids.length ? qRows(ids, tab === '틀림' ? id => { const l = h[id] || []; const w = whyOf(l); return `틀림 ${l.filter(x => !x.ok).length}번 · 최근 ${l.slice(-3).map(x => x.ok ? (x.guess ? '△' : '○') : '✕').join('')}${w ? ' · ' + w : ''}`; } : null) : '<p class="exnote">아직 없습니다.</p>'}`;
+  view.querySelectorAll('[data-ws]').forEach(a => a.onclick = () => { try { sessionStorage.setItem('sc.noteWhy', a.dataset.ws); } catch(e){} noteV(tab); });
+  document.getElementById('nGo').onclick = () => startSess(`오답노트 · ${label}`, pickIds({ids, n: '전부', shuffle: true}), document.getElementById('nTm').checked);
 }
 // 문제풀이 이력: 내가 만든 테스트 · 오늘의 문항 · 오답노트 묶음(이 기기) + 받은 시험(서버) 한 목록. 새것이 위
 function histV(menu){
@@ -1024,7 +1034,8 @@ function histV(menu){
     const dd = at => new Date(at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'});
     rows = groups.flatMap(l => l.map((r, k) => Object.assign(r, {k, first: l[0]})));
     view.innerHTML = menu + (rows.length ? `<table class="extab hist"><thead><tr><th>날짜</th><th>종류</th><th>테스트</th><th>맞힘</th><th>틀림</th><th></th></tr></thead><tbody>${rows.map(r => r.k ? `<tr class="again">
-        <td></td><td></td><td>↳ ${r.k + 1}번째 · ${dd(r.at)}${r.name !== r.first.name && !r.name.endsWith('회') ? ` <span class="sub">${esc(r.name.replace(r.first.name.replace(/ · \d+문항$/, ''), '').replace(/^ · /, ''))}</span>` : ''}</td>` : `<tr>
+        <td></td><td></td><td>↳ ${r.k + 1}번째 · ${dd(r.at)}${r.name !== r.first.name && !r.name.endsWith('회') ? ` <span class="sub">${esc(r.name.replace(r.first.name.replace(/ · \d+문항$/, ''), '').replace(/^ · /, ''))}</span>` : ''}</td>
+        <td>${r.okTxt}</td><td class="${r.bad && r.bad !== '—' ? 'bad' : ''}">${r.bad}</td><td class="exact">${r.btns}</td></tr>` : `<tr>
         <td>${dd(r.at)}</td><td><span class="kd ${r.kind === '받은 시험' ? 'e' : r.kind === '오늘의 문항' ? 't' : ''}">${esc(r.kind)}</span></td>
         <td>${esc(r.name)}</td><td>${r.okTxt}</td><td class="${r.bad && r.bad !== '—' ? 'bad' : ''}">${r.bad}</td><td class="exact">${r.btns}</td></tr>`).join('')}</tbody></table>`
       : '<p class="exnote">아직 푼 테스트가 없어요. 단원별로 풀기 · 오늘의 문항 · 받은 시험을 풀면 여기에 한 줄씩 남아요.</p>');
@@ -1032,12 +1043,14 @@ function histV(menu){
     view.querySelectorAll('[data-new]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.new); if (t) startSess(t.title, t.ids.filter(id => byId[id]), false, false, null, t.root || t.id); });
     view.querySelectorAll('[data-ex]').forEach(b => b.onclick = () => { const s2 = (examCache || []).find(x => x.id === b.dataset.ex); if (s2) window.scExamGo(s2); });
     view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
+    // 받은 시험 2번째 · 3번째 줄의 답안지 = 그 회 풀이(exam.js 가 sc.exam.view.{id} 를 읽음 · 원장 12/06 ④)
+    view.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.exam.view.' + b.dataset.vt, b.dataset.try); } catch(e){} }));
   };
   draw(local.concat(pastRows));
   examList().then(data => {
     const ex = [];
     data.forEach(s2 => { const tr = s2.tries || []; tr.forEach((t, k) => ex.push({g: 'E:' + s2.id, at: t.at, kind: '받은 시험', name: `${s2.name} · ${t.try}회`, okTxt: `${t.correct} / ${t.count}`, bad: t.count - t.correct,
-      btns: `<a class="btn btn-s" href="#/시험/${esc(s2.id)}/답안지">답안지 보기</a>${k === tr.length - 1 && s2.open ? ` <button class="btn btn-s" data-ex="${esc(s2.id)}">새로 풀기</button>` : ''}`})); });
+      btns: `<a class="btn btn-s" href="#/시험/${esc(s2.id)}/답안지" data-vt="${esc(s2.id)}" data-try="${t.try}">답안지 보기</a>${k === tr.length - 1 && s2.open ? ` <button class="btn btn-s" data-ex="${esc(s2.id)}">새로 풀기</button>` : ''}`})); });
     if (ex.length && decodeURIComponent(location.hash).match(/^#\/오답노트(\/이력)?$/)) draw(local.concat(pastRows, ex));
   }).catch(() => {});
 }

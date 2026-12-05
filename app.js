@@ -76,34 +76,48 @@ function conceptHTML(c, inPanel){
     <h2>관련 개념</h2><div class="rel">${rel}</div>`;
 }
 
-// 개념 카드 목록(도구 · 과목 메뉴에서 같이 씀)
-function conceptListHTML(){
-  // 개념 카드를 문제와 같은 단원 차례로(원장 11/29 F9): 카드에 걸린 문항이 가장 많은 소단원에 둔다. 걸린 문항이 없는 카드는 맨 아래 「그 밖의 개념」
+// 개념 카드 목록(도구 · 과목 메뉴에서 같이 씀) — 원장 12/06 시안 ⑥ A: 오답 노트 · 암기 메모와 같은 단원 접기(처음엔 다 접힘)
+// 소단원 안은 같은 너비 두 칸(이름 + 그 개념이 나온 문항 수, 많은 차례) · 8개만 먼저 · 「더 보기」 · code를 주면 그 과목만
+function conceptListHTML(code){
+  // 카드는 걸린 문항이 가장 많은 소단원에 둔다(원장 11/29 F9). 걸린 문항이 없는 카드는 「그 밖의 개념」
   const at = {};
   Object.values(C).forEach(c => { const cnt = {}; c['문항'].forEach(id => { const q = byId[id]; if (q){ const k = keyOf(q); cnt[k] = (cnt[k] || 0) + 1; } });
     const best = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], k = best ? best[0] : ''; (at[k] = at[k] || []).push(c); });
-  const chips = cs => `<div class="chips">${cs.sort((a, b) => b['문항'].length - a['문항'].length).map(c =>
-    `<a class="chip" data-k="${esc(c['이름'] + ' ' + c['다른이름'])}" href="#/개념/${esc(c['이름'])}">${esc(c['이름'])}<span class="n">${c['문항'].length}</span></a>`).join('')}</div>`;
-  let html = `<input class="search" id="find" placeholder="개념 찾기 (예: 내성, 엘니뇨)">`;
-  (window.SC_UNITS || []).forEach(s2 => {
-    const part = s2.majors.map(m => { const subs = m.mids.flatMap(d => d.subs).filter(u => at[u.key]);
-      return subs.length ? `<div class="cgmaj"><h3 class="cgm">${esc(m.name)}</h3>` + subs.map(u => `<div class="group"><h4 class="cgs">${esc(u.name)}</h4>${chips(at[u.key])}</div>`).join('') + '</div>' : ''; }).join('');
-    if (part) html += `<section class="cgsec"><h2 class="exh2">${esc(s2.name)}</h2>` + part + '</section>';
+  let open = {}; try { open = JSON.parse(sessionStorage.getItem('sc.cgTree') || '{}'); } catch(e){}
+  const grid = cs => { cs.sort((a, b) => b['문항'].length - a['문항'].length);
+    return `<div class="cg2">${cs.map((c, i) => `<a class="cgc${i >= 8 ? ' cgx' : ''}" data-k="${esc((c['이름'] + ' ' + (c['다른이름'] || '')).toLowerCase())}" href="#/개념/${esc(c['이름'])}"><b>${esc(c['이름'])}</b><i>${c['문항'].length}</i></a>`).join('')}</div>`
+      + (cs.length > 8 ? `<button class="cgmore" type="button">${cs.length - 8}개 더 보기</button>` : ''); };
+  const box = (k, name, n, inner, empty) => `<details class="ut" data-tk="${esc(k)}" ${!empty && open[k] ? 'open' : ''} ${empty ? 'data-empty' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>${esc(name)}</b>${empty ? '' : `<span class="utn">${n}개</span>`}</summary>${empty ? '' : `<div class="utl">${inner}</div>`}</details>`;
+  let html = `<input class="search nbq" id="find" placeholder="개념 찾기 (예: 내성, 엘니뇨)">`;
+  UNITS.filter(S => !code || S.code === code).forEach(S => {
+    const all = S.majors.map((m, mi) => { const subs = m.mids.flatMap(d => d.subs).filter(u => at[u.key]); return {m, mi, subs, n: subs.reduce((t, u) => t + at[u.key].length, 0)}; });
+    if (S.code !== 'IS1' && !all.some(a => a.n)) return;
+    html += `<section class="cgsec">${code ? '' : `<div class="utsubj">${esc(S.name)}</div>`}` + all.map(a => S.code !== 'IS1' && !a.n ? ''
+      : box(S.code + ':' + a.mi, a.m.name, a.n, a.subs.map(u => `<div class="cgsub"><div class="utsub">${esc(u.name)}<span class="sub">${at[u.key].length}개</span></div>${grid(at[u.key])}</div>`).join(''), !a.n)).join('') + '</section>';
   });
-  const rest = Object.keys(at).filter(k => !(window.SC_UNITS || []).some(s2 => subsOf(s2).some(u => u.key === k))).flatMap(k => at[k]);
-  if (rest.length) html += `<section class="cgsec"><h2 class="exh2">그 밖의 개념</h2><div class="cgmaj"><div class="group">` + chips(rest) + '</div></div></section>';
+  if (!code){ const rest = Object.keys(at).filter(k => !UNITS.some(s2 => subsOf(s2).some(u => u.key === k))).flatMap(k => at[k]);
+    if (rest.length) html += `<section class="cgsec">` + box('rest', '그 밖의 개념', rest.length, `<div class="cgsub">${grid(rest)}</div>`) + '</section>'; }
+  if (!html.includes('cgc')) html += '<p class="exnote">이 과목은 아직 개념 카드가 없어요.</p>';
   html += '<p class="exnote" id="findNone" style="display:none">찾는 개념이 없어요.</p>';
   return html;
 }
 function wireFind(){
-  const f = document.getElementById('find');
-  // 검색어가 든 개념이 없는 소단원 · 대단원 · 과목 이름은 숨긴다(원장 12/06 ⑦)
+  const root = document.getElementById('view'), f = document.getElementById('find');
+  let finding = false; root.classList.remove('cgfind');
+  root.querySelectorAll('details.ut[data-empty]').forEach(d => d.querySelector('summary').addEventListener('click', ev => ev.preventDefault()));
+  root.querySelectorAll('details.ut').forEach(d => d.addEventListener('toggle', () => { if (finding) return; const o = {}; root.querySelectorAll('details.ut').forEach(x => { if (x.open) o[x.dataset.tk] = 1; }); try { sessionStorage.setItem('sc.cgTree', JSON.stringify(o)); } catch(e){} }));
+  root.querySelectorAll('.cgmore').forEach(b => b.onclick = () => { b.previousElementSibling.classList.add('all'); b.remove(); });
+  // 찾기: 맞는 개념만 남기고 그 단원을 펼침 · 지우면 전에 펼쳐 둔 대로(원장 12/06 ⑦)
   if (f) f.oninput = () => {
-    const w = f.value.trim(), hide = (el, off) => el.style.display = off ? 'none' : '';
-    document.querySelectorAll('.chip[data-k]').forEach(ch => hide(ch, !ch.dataset.k.includes(w)));
-    const any = el => [...el.querySelectorAll('.chip[data-k]')].some(ch => ch.style.display !== 'none');
-    document.querySelectorAll('.group, .cgmaj, .cgsec').forEach(el => hide(el, !any(el)));
-    const none = document.getElementById('findNone'); if (none) hide(none, !w || any(document.getElementById('view')));
+    const w = f.value.trim().toLowerCase(), hide = (el, off) => el.style.display = off ? 'none' : '';
+    finding = !!w; root.classList.toggle('cgfind', finding);
+    root.querySelectorAll('.cgc').forEach(c => hide(c, w && !c.dataset.k.includes(w)));
+    const has = el => !w || [...el.querySelectorAll('.cgc')].some(c => c.style.display !== 'none');
+    root.querySelectorAll('.cgsub, details.ut:not([data-empty]), .cgsec').forEach(el => hide(el, !has(el)));
+    root.querySelectorAll('details.ut[data-empty]').forEach(el => hide(el, !!w));
+    let open = {}; try { open = JSON.parse(sessionStorage.getItem('sc.cgTree') || '{}'); } catch(e){}
+    root.querySelectorAll('details.ut:not([data-empty])').forEach(d => d.open = w ? true : !!open[d.dataset.tk]);
+    const none = document.getElementById('findNone'); if (none) hide(none, !w || root.querySelector('.cgc:not([style*="none"])'));
   };
 }
 // #/목록/개념 = 개념 카드 목록. 그 밖의 옛 주소(#/목록)는 홈으로
@@ -929,7 +943,7 @@ function subjectV(code, tab, arg){
   const head = `${sibs.length ? `<div class="chips" style="margin-bottom:8px">${sibs.map(s => `<a class="chip ${s.code === code ? 'on' : ''}" href="#/과목/${s.code}">${esc(s.name)}</a>`).join('')}</div>` : ''}
     <h1>${esc(S0.name)}</h1><div class="menu">${tabs.map(([k, t]) => `<a class="${k === tab ? 'on' : ''}" href="#/과목/${code}/${k}">${t}</a>`).join('')}</div>`;
   if (tab === '단원') return unitPick(S0, head, arg);
-  if (tab === '개념'){ view.innerHTML = head + conceptListHTML(); wireFind(); return; }
+  if (tab === '개념'){ view.innerHTML = head + conceptListHTML(code); wireFind(); return; }
   // 학원 모의평가: 그 과목 시험만(원장 11/04 ⑥ · 검토 S8). 단추를 누르면 시험 목록을 거치지 않고 바로(검토 B4)
   // 원장 12/06 시안 ②: 받은 시험 메뉴 대신 여기 한 곳 · 같은 범위끼리 묶어 「1회 · 2회 · 1회」가 섞이지 않게 · 이름의 「사이큐브 모의평가」 반복은 뺌 · 회마다 푼 기록(1번째 · 2번째)
   if (tab === '평가'){ view.innerHTML = head + '<p class="exnote">불러오는 중…</p>';
@@ -1269,7 +1283,7 @@ function route(){
   document.body.classList.toggle('athome', !kind);
   // 목록 화면은 가운데 좁은 기둥(600px · 한 줄 40자 안 — WCAG 1.4.8 · 원장 12/06 「가로로 너무 길어」)
   view.classList.toggle('wide', kind === '과목' && (!p[3] || p[3] === '단원'));
-  view.classList.toggle('nar', kind === '오답노트' || (kind === '마이' && arg === '필기장') || (kind === '과목' && p[3] === '평가') || (kind === '시험' && !arg));
+  view.classList.toggle('nar', kind === '오답노트' || (kind === '마이' && arg === '필기장') || (kind === '과목' && (p[3] === '평가' || p[3] === '개념')) || kind === '목록' || (kind === '시험' && !arg));
   // 화면이 바뀌면 패널은 닫는다. 단 문항 → 문항으로 넘길 때 열어 둔 메모 · 답안지 · 커뮤니티 · AI 창은 그대로 둔다(원장 11/29 F6)
   // 받은 시험 복습(#/시험/…/답안지/번호)에서 문항을 넘길 때도 창 유지(원장 11/29 · D-810)
   const rv = /^\/시험\/[^/]+\/답안지\/\d+$/.test(h), kindK = rv ? '복습' : kind;

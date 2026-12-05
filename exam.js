@@ -89,6 +89,9 @@
   let sortBy = (() => { try { return JSON.parse(sessionStorage.getItem(SKEY)) || { k: 'at', d: -1 }; } catch (x) { return { k: 'at', d: -1 }; } })();
   async function list() {
     stopClock();
+    // 원장 12/06 시안 ②: 시험 목록 화면은 없앰 — 멈춤 · 그만두기 · 옛 주소(#/시험)는 마지막에 본 과목의 「학원 모의평가」 탭으로
+    let sj = 'IS1'; try { sj = sessionStorage.getItem('sc.evalSubj') || 'IS1'; } catch (x) {}
+    location.replace('#/과목/' + sj + '/평가'); return;
     v().innerHTML = '<p class="exnote">시험 목록을 불러오는 중입니다…</p>';
     const { data, error } = await sb.rpc('exam_list');
     if (error) { v().innerHTML = '<p>시험 목록을 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'; return; }

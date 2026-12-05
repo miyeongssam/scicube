@@ -279,6 +279,35 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .nbbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 14px}
 .nbbar input{flex:1 1 260px;height:40px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;font-size:15px}
 .nbtag{border:1px solid var(--line-strong);background:#fff;border-radius:999px;padding:5px 12px;font-size:14px;cursor:pointer}.nbtag.on{background:#E3EBFF;border-color:var(--primary);color:var(--primary);font-weight:600}
+/* 원장 12/06 시안: 목록은 가운데 좁은 기둥(600px · 한 줄 40자 안) · 단원 묶음(펼침) · 날짜 묶음 · 정보는 제목 옆(오른쪽 끝으로 보내지 않음) */
+.wrap.nar{max-width:648px}
+.h1s{font-size:15px;font-weight:500;color:var(--sub);margin-left:6px}
+details.ug{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
+details.ug>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-size:16px}
+details.ug>summary::-webkit-details-marker{display:none}
+details.ug>summary::before{content:'▸';color:var(--sub);font-size:13px}details.ug[open]>summary::before{content:'▾'}
+details.ug[open]>summary{background:var(--soft);border-bottom:1px solid var(--line)}
+.ugn{color:var(--danger);font-weight:700;font-size:15px}
+.ugo{margin-left:auto;font-size:13px;padding:4px 10px;background:#fff}
+.ugl{padding:2px 14px 4px}
+.nqrow{display:flex;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);color:var(--text);font-size:15px}.nqrow:last-child{border-bottom:0}.nqrow:hover{color:var(--primary)}
+.why1{font-size:12px;color:var(--sub);background:var(--soft);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.hday{font-size:13px;font-weight:700;color:var(--sub);margin:16px 0 2px}
+.hrow{display:flex;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.hrow .grow{flex:1;min-width:0}.hrow a{font-size:14px;white-space:nowrap}
+details.hopen{margin-top:16px;color:var(--sub);font-size:14px}details.hopen>summary{cursor:pointer;padding:6px 0}
+.evg{font-size:17px;margin:20px 0 6px}.evg .sub{font-size:13px;font-weight:500}
+.evc{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:8px 0;background:#fff}.evc.draft{border-style:dashed}
+.evt{display:flex;align-items:center;gap:12px}.evt .grow{flex:1;min-width:0}.evt b{font-size:16px}
+.evtag{font-size:12px;background:var(--soft);border-radius:6px;padding:1px 7px;color:var(--sub)}
+.evc .pri{color:var(--primary)}
+.evh{background:var(--soft);border-radius:8px;padding:6px 10px;margin-top:8px;font-size:14px}
+.evh>div{display:flex;gap:12px;align-items:center;padding:2px 0}.evh .k{color:var(--sub);min-width:44px}.evh .grow{flex:1}
+.nbq{width:100%;box-sizing:border-box;height:42px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;font-size:15px;margin:4px 0 8px}
+.nbmaj{font-size:13px;font-weight:700;color:var(--sub);margin:16px 0 0}
+.nbr{display:flex;gap:8px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}.nbr:last-child{border-bottom:0}
+.nbr>a{flex:1;min-width:0;color:var(--text)}.nbr>a b{font-size:15px}.nbr .nbp{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nbr .nbdel{flex:none}
 .nbcard{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;color:var(--text)}.nbcard:hover{border-color:var(--primary)}
 .nbh{display:flex;align-items:baseline;gap:8px}.nbh b{font-size:16px}.nbh .sub{margin-left:auto;white-space:nowrap}
 .nbp{color:#444;margin-top:4px;font-size:14px;line-height:1.55}.nbm{color:var(--sub);font-size:13px;margin-top:6px}
@@ -289,6 +318,9 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .ntabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:6px}.ntabs button{flex:none;font-size:13px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--sub);white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis}
 .ntabs button.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .nlinks{font-size:13px;color:var(--sub);margin-bottom:6px}
+.nlq{border:0;background:none;padding:0;font:inherit;color:var(--primary);cursor:pointer}
+.nlqlist{display:flex;flex-direction:column;gap:2px;margin:0 0 8px;padding:6px 8px;background:var(--soft);border-radius:8px;font-size:13px}
+.nlqlist a{color:var(--text);padding:3px 0}.nlqlist a.cur{font-weight:700;cursor:default}
 .memo .nlk{display:block;margin:10px 0 2px;font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;user-select:none;-webkit-user-select:none}
 .memo .nlk:first-child{margin-top:0}.memo .nlk.cur{background:#FFF4D6;border-radius:4px;padding:0 4px}
 .nchip{display:inline-block;background:#EEF3FF;color:var(--primary);border-radius:6px;padding:0 6px;margin-right:4px;font-size:13px}
@@ -414,10 +446,10 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=7"></script>
-<script src="exam.js?v=23"></script>
+<script src="exam.js?v=24"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=34"></script>
+<script src="boot.js?v=36"></script>
 
 </body>
 </html>

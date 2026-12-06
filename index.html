@@ -284,13 +284,17 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 /* 원장 12/06 시안: 목록은 가운데 좁은 기둥(600px · 한 줄 40자 안) · 단원 묶음(펼침) · 날짜 묶음 · 정보는 제목 옆(오른쪽 끝으로 보내지 않음) */
 .wrap.nar{max-width:648px}
 /* 원장 12/06 「메뉴는 왼쪽 끝에 처박혀 있고 고개를 돌려 가며 읽어야 돼」: PC에서도 메뉴 + 본문을 한 덩어리로 가운데(최대 1100px) · 본문 기본 760px(읽는 글 — 학원앱_UI원칙) · 단원별로 풀기 세 칸만 넓게 */
-@media (min-width:900px){
+/* 선생님 12/06 시안 ⑮: 아이패드(가로 1366까지)는 예전처럼 메뉴 왼쪽 끝 + 본문 꽉 · 메뉴 + 본문 1100 가운데는 아주 넓은 PC에서만 */
+@media (min-width:1367px){
   body:not(.panel-open) .layout{max-width:1100px;margin:0 auto}
   body:not(.panel-open) .side{border-left:1px solid var(--line)}
   body:not(.panel-open) .top .in{max-width:1100px}
 }
+/* ⑮ 제목 · 탭 줄은 어느 탭이든 같은 자리: 본문은 가운데가 아니라 메뉴 바로 옆(왼쪽)에 맞춤 · 목록만 좁게 */
+@media (min-width:900px){ .wrap{margin-left:0;margin-right:auto} }
 .wrap{max-width:808px}
 .wrap.wide{max-width:1060px}
+@media (min-width:900px) and (max-width:1366px){ .wrap{max-width:1060px} .wrap.nar{max-width:760px} }   /* ⑮ 아이패드: 풀이 · 과목 화면은 꽉 · 목록은 읽기 좋은 760 */
 .h1s{font-size:15px;font-weight:500;color:var(--sub);margin-left:6px}
 details.ug{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
 details.ug>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-size:16px}
@@ -334,6 +338,23 @@ a.utr .t{flex:0 1 auto}
 .utx{width:28px;height:28px;border-radius:50%;color:#B0B8C1;font-size:13px;flex:none}.utx:hover{background:var(--soft);color:var(--danger)}
 .cg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}.cgc{display:flex;align-items:center;gap:8px;min-height:40px;border-bottom:1px solid #F2F4F6;font-size:15px;color:var(--text);text-decoration:none}.cgc b{font-weight:400;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cgc i{font-style:normal;font-size:13px;color:#8B95A1}.cgc:hover b{color:var(--primary)}.cgx{display:none}.cg2.all .cgx,.cgfind .cgx{display:flex}.cgmore{border:0;background:none;color:var(--primary);font:inherit;font-size:14px;padding:8px 0;cursor:pointer}.cgfind .cgmore{display:none}@media(max-width:420px){.cg2{column-gap:12px}.cgc{font-size:14px}}
 .utsubj{font-size:13px;font-weight:700;color:var(--sub);margin:18px 0 0}
+/* 시안 ⑯ 오답 노트: 소단원도 접기(처음엔 접힘) · 한 줄 오른쪽 「풀기 ›」 · 한 문제 화면 꼬리표 */
+details.us>summary{list-style:none;cursor:pointer}details.us>summary::-webkit-details-marker{display:none}
+details.us>summary .utar{width:22px;height:22px;font-size:13px}
+details.us[open]>summary .utar{transform:rotate(90deg);background:#E3EBFF;color:var(--primary);border-color:#C9D8FF}
+.utr .go1{margin-left:auto;font-size:13px;font-weight:700;color:var(--primary);white-space:nowrap}
+.onetag{font-size:12px;font-weight:700;color:#6B7684;background:#F2F4F6;border-radius:8px;padding:3px 9px;white-space:nowrap}
+/* 시안 ⑰ 내 시험지 달력: 한 달 전체 · 푼 날 = 날짜 아래 작은 점(숫자 없음) · 누르면 그날 시험지만 */
+.hcal{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:12px 0 4px;background:#fff}
+.hcal .hch{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hcal .hch b{flex:1;font-size:15px}
+.hcal .hch button.ar{width:30px;height:30px;border-radius:50%;background:var(--soft);border:1px solid var(--line);font-size:15px;cursor:pointer;color:var(--text)}
+.hcal .hch .fold{font-size:12px;color:#6B7684;border:1px solid var(--line-strong);border-radius:14px;padding:3px 10px;background:#fff;cursor:pointer}
+.hcal .g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
+.hcal .w{font-size:12px;color:#8B95A1;padding:2px 0 4px}.hcal .w.sa{color:var(--primary)}.hcal .w.su{color:var(--danger)}
+.hcal .d{height:40px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:15px;border-radius:10px;border:0;background:none;color:var(--text);font-family:inherit;cursor:pointer;padding:0}
+.hcal .d i{width:5px;height:5px;border-radius:50%;background:var(--primary);display:block}.hcal .d.no i{visibility:hidden}
+.hcal .d.mu{color:#C9D2DC;cursor:default}.hcal .d.mu i{visibility:hidden}
+.hcal .d.to{font-weight:700}.hcal .d.sel{background:var(--primary);color:#fff;font-weight:700}.hcal .d.sel i{background:#fff}
 .evsub:first-child{margin-top:6px}
 /* 원장 12/06 시안 ⑫: 학원 모의평가 = 대단원 큰 제목 · 한 줄(이름 · 상태 · 단추) · 맨 위 풀다가 멈춘 시험 */
 .evnow{background:#EEF3FF;border-radius:14px;padding:4px 16px;margin:12px 0 6px}.evnh{font-size:14px;font-weight:700;color:var(--primary);padding-top:8px}.evnow .evr{border-color:#DCE6FF;padding-left:0}.evnow .evr:last-child{border-bottom:0}
@@ -493,7 +514,7 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="exam.js?v=27"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=1"></script>
-<script src="boot.js?v=49"></script>
+<script src="boot.js?v=50"></script>
 
 </body>
 </html>

@@ -873,13 +873,14 @@ function sideNav(){
   if (!nav){ nav = document.createElement('nav'); nav.id = 'side'; nav.className = 'side'; document.querySelector('.layout').prepend(nav); }
   const h = decodeURIComponent(location.hash || '#/');
   const on = href => href === '#/' ? (h === '#/' || h === '#' || h === '') : h.startsWith(href);
-  const subj = [['수능 통합과학', 'IS1'], ['물리', 'PH2'], ['화학', 'CH2'], ['생명', 'BI2']];
+  // 원장 12/06 시안 ⑭: 물리 · 화학 · 생명 세 메뉴 → 하나(누르면 아홉 과목 3 × 3 · 「전자기와 양자는 어디?」 안 헤매게)
+  const subj = [['수능 통합과학', 'IS1'], ['물리 · 화학 · 생명', '3']];
   const curS = (h.match(/^#\/과목\/([^/]+)/) || [])[1];
   const grp = curS && SUBJ[curS] ? SUBJ[curS].group : '';
   const gi = h.startsWith('#/기출');
   const item = ([t, href]) => `<a class="si ${on(href) && !(href === '#/마이' && h.startsWith('#/마이/필기장')) ? 'on' : ''}" href="${href}">${t}</a>`;
   const home = `<a class="si ${on('#/') ? 'on' : ''}" href="#/"><span class="hic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/></svg>홈</span></a>`;   // 원장 12/06 시안 ⑤ C
-  nav.innerHTML = home + `<div class="sh">과목</div>` + subj.map(([t, c]) => `<a class="si ${!gi && curS && (curS === c || (grp && grp === (SUBJ[c] || {}).group && c !== 'IS1')) ? 'on' : ''}" href="#/과목/${c}">${t}<b class="sbadge" data-sb="${c}"></b></a>`).join('')
+  nav.innerHTML = home + `<div class="sh">과목</div>` + subj.map(([t, c]) => `<a class="si ${c === 'IS1' ? (!gi && curS === 'IS1' ? 'on' : '') : (h.startsWith('#/물화생') || (curS && grp && grp !== '통합') ? 'on' : '')}" href="${c === 'IS1' ? '#/과목/IS1' : '#/물화생'}">${t}<b class="sbadge" data-sb="${c}"></b></a>`).join('')
     + `<a class="si ${gi ? 'on' : ''}" href="#/기출">기출 모의고사</a>`
     + `<div class="sh">내 공부</div>` + SIDE_MINE.map(item).join('') + `<div class="sh">그 밖</div>` + SIDE_ETC.map(item).join('');
 }
@@ -933,6 +934,13 @@ function homeV(){
 }
 
 // 과목 화면: 위 메뉴(단원별로 풀기 · 기출 모의고사 · 학원 모의평가 · 개념 카드 · 개념 영상 · 학교 기출은 관리자만)
+// 원장 12/06 시안 ⑭ 「줄 이름 · 머리글 다 필요 없고 그냥 3 × 3」: 위 줄 물리 · 가운데 화학 · 아래 생명, 칸 = 과목 이름만 · 오른쪽 위 빨간 숫자 = 그 과목 안 푼 새 시험(메뉴 숫자 = 아홉 과목 합)
+const SCI9 = ['PH2', 'ME2', 'EQ3', 'CH2', 'MT2', 'CR3', 'BI2', 'CM2', 'BG3'];
+function sciV(){
+  document.body.classList.remove('done'); crumbSet('물리 · 화학 · 생명');
+  view.innerHTML = `<h1>물리 · 화학 · 생명</h1><div class="g9">${SCI9.filter(c => SUBJ[c]).map(c => `<a class="g9c" href="#/과목/${c}"><b>${esc(SUBJ[c].name)}</b><i class="g9n" data-g9="${c}"></i></a>`).join('')}</div>`;
+  examCount().then(l => document.querySelectorAll('[data-g9]').forEach(b => { const n = l.filter(s => (s.subjects || []).includes(b.dataset.g9)).length; if (n){ b.textContent = n; b.classList.add('on'); b.title = `안 푼 새 시험 ${n}`; } })).catch(() => {});
+}
 function subjectV(code, tab, arg){
   const S0 = SUBJ[code] || SUBJ.IS1; code = S0.code; tab = tab || '단원';
   document.body.classList.remove('done'); crumbSet(S0.name);
@@ -940,7 +948,7 @@ function subjectV(code, tab, arg){
   // 기출 모의고사(D-809 목록 · 원장 12/06 ⑤): 수능 통합과학 탭 맨 끝 · 누르면 화면이 바뀌지 않고 이 탭 안에 통합과학 회차 목록. 새 과목(물리 · 화학 · 생명)은 모의고사가 없어 탭을 뺌
   if (tab === '기출' && code !== 'IS1'){ location.replace('#/과목/' + code); return; }
   const tabs = [['단원', '단원별로 풀기'], ['평가', '학원 모의평가'], ['개념', '개념 카드'], ['영상', '개념 영상']].concat(window.scIsAdmin ? [['학교', '학교 기출 · 관리자만']] : []).concat(code === 'IS1' ? [['기출', '기출 모의고사']] : []);
-  const head = `${sibs.length ? `<div class="chips" style="margin-bottom:8px">${sibs.map(s => `<a class="chip ${s.code === code ? 'on' : ''}" href="#/과목/${s.code}">${esc(s.name)}</a>`).join('')}</div>` : ''}
+  const head = `${sibs.length ? `<div class="crumb9"><a href="#/물화생">물리 · 화학 · 생명</a> › ${esc(S0.name)}</div><div class="chips" style="margin-bottom:8px">${sibs.map(s => `<a class="chip ${s.code === code ? 'on' : ''}" href="#/과목/${s.code}">${esc(s.name)}</a>`).join('')}</div>` : ''}
     <h1>${esc(S0.name)}</h1><div class="menu">${tabs.map(([k, t]) => `<a class="${k === tab ? 'on' : ''}" href="#/과목/${code}/${k}">${t}</a>`).join('')}</div>`;
   if (tab === '단원') return unitPick(S0, head, arg);
   if (tab === '개념'){ view.innerHTML = head + conceptListHTML(code); wireFind(); return; }
@@ -1293,7 +1301,7 @@ function route(){
   document.body.classList.toggle('athome', !kind);
   // 목록 화면은 가운데 좁은 기둥(600px · 한 줄 40자 안 — WCAG 1.4.8 · 원장 12/06 「가로로 너무 길어」)
   view.classList.toggle('wide', kind === '과목' && (!p[3] || p[3] === '단원'));
-  view.classList.toggle('nar', kind === '오답노트' || kind === '내시험지' || (kind === '마이' && arg === '필기장') || (kind === '과목' && (p[3] === '평가' || p[3] === '개념')) || kind === '목록' || (kind === '시험' && !arg));
+  view.classList.toggle('nar', kind === '오답노트' || kind === '내시험지' || kind === '물화생' || (kind === '마이' && arg === '필기장') || (kind === '과목' && (p[3] === '평가' || p[3] === '개념')) || kind === '목록' || (kind === '시험' && !arg));
   // 화면이 바뀌면 패널은 닫는다. 단 문항 → 문항으로 넘길 때 열어 둔 메모 · 답안지 · 커뮤니티 · AI 창은 그대로 둔다(원장 11/29 F6)
   // 받은 시험 복습(#/시험/…/답안지/번호)에서 문항을 넘길 때도 창 유지(원장 11/29 · D-810)
   const rv = /^\/시험\/[^/]+\/답안지\/\d+$/.test(h), kindK = rv ? '복습' : kind;
@@ -1313,6 +1321,7 @@ function route(){
     else if (kind === '풀기') sessEnd(p[3]);
     else if (kind === '오답노트') noteV(arg);
     else if (kind === '내시험지') histV();
+    else if (kind === '물화생') sciV();
     else if (kind === '도구') toolV();
     else if (kind === '마이') myV(arg);
     else if (kind === '테스트') testV(arg);
@@ -1324,7 +1333,7 @@ function route(){
   window.scrollTo(0, 0);
   // 새 시험 숫자 = 과목 이름 옆(물리 칸은 같은 갈래 과목 시험을 모두 셈)
   examCount().then(l => document.querySelectorAll('.side [data-sb]').forEach(b => { const c = b.dataset.sb, g = (SUBJ[c] || {}).group;
-    const n = l.filter(s => (s.subjects || []).some(x => x === c || (c !== 'IS1' && g && (SUBJ[x] || {}).group === g && x !== 'IS1'))).length; b.textContent = n || ''; }));
+    const n = l.filter(s => (s.subjects || []).some(x => c === '3' ? x !== 'IS1' : x === c)).length; b.textContent = n || ''; }));   // 물리 · 화학 · 생명 칸 = 아홉 과목 합
 }
 // 복습 화면이 다 그려진 뒤 열어 둘 창(메모 · 답안지 · 커뮤니티 · AI)을 다시 연다
 function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab; pendingTab = ''; ({'메모': () => openMemo(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[t]?.(); }

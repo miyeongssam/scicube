@@ -188,7 +188,7 @@
       const q = x.items[cur], last = cur === x.items.length - 1;
       const U = window.scUI;
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
-      P.innerHTML = `<div class="exq"><div class="bar2"><span class="exqn">${q.no}번</span>${q.points ? `<span class="sub">${q.points}점</span>` : ''}<span style="flex:1"></span>${U ? U.toolsHTML(q.id) : ''}</div>
+      P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
           <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(c, window.chHead(q.stem)) : (window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
@@ -401,8 +401,7 @@
           <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">
         <a href="javascript:void 0" id="exAllQ" class="${W ? '' : 'on'}">전체 문항</a><a href="javascript:void 0" id="exBadQ" class="${W ? 'on' : ''}">틀린 문항만</a></span></div>
-      <div class="bar2"><span class="exqn">${q.no}번</span><span class="sub">${e(q.source)}${q.points ? ` · ${q.points}점` : ''}</span>
-        <span style="flex:1"></span>${U.toolsHTML(q.id)}</div>
+      ${U.qheadHTML(q.id, q.no + '번', q.source, q.points)}
       <div class="stem x">${fix(q.stem)}</div>
       <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(t, window.chHead(q.stem)) : (window.chHTML || e)(t)}</span></div>`).join('')}</div>
       <div class="after">

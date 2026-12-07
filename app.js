@@ -69,7 +69,7 @@ function conceptHTML(c, inPanel){
   const cur = (decodeURIComponent(location.hash).match(/^#\/문항\/(.+)$/) || [])[1] || '';
   const qs = c['문항'].map(id => id === cur
     ? `<li><a href="javascript:void(0)" onclick="window.scrollTo({top:0,behavior:'smooth'})"><b>${esc(srcOf(id))}</b><span class="badge">지금 보는 문제 · 맨 위로</span></a></li>`
-    : `<li><a href="#/문항/${id}"><b>${esc(srcOf(id))}</b><span class="badge">${esc(byId[id]['자료유형'])}</span></a></li>`).join('');
+    : `<li><a href="#/문항/${id}"><b>${esc(srcOf(id))}</b></a></li>`).join('');
   const rel = c['관련'].map(r => `<a class="lk" href="#/개념/${esc(r['카드'])}">${esc(r['말'])}</a>`).join(' · ');
   return `<div class="cname">${esc(c['이름'])}</div><div class="cmeta">${meta}</div>${secs}
     <h2>이 개념 관련 문제 풀기 (${c['문항'].length}문항)</h2><ul class="qlist">${qs || '<li class="sub">아직 이 개념이 나오는 문제가 없습니다.</li>'}</ul>
@@ -162,6 +162,13 @@ function toolsHTML(id){
     <button class="ic" id="commBtn" title="커뮤니티(게시글)">${ICON.comm}</button>
     <button class="ic" id="aiBtn" title="AI에게 물어보기">${ICON.ai}</button></span>`;
 }
+// 문항 머리 줄(원장 12/07 시안 ⑲): 출처는 첫 줄 끝까지 채우고 모자라면 다음 줄 · 아이콘 여섯 개는 늘 마지막 줄 끝(오른쪽) · 「실험 · 그림 · 대화」 꼬리표 없음
+// 낱말 사이는 줄바꿈 자리(폭 없는 빈칸 ​)만 두고 간격은 여백으로 → 마지막 줄 양끝 맞춤이 늘어나는 곳은 아이콘 앞 한 곳뿐
+function qheadHTML(id, bold, sub, pts){
+  const ws = (t, c) => String(t || '').split(/\s+/).filter(Boolean).map(w => `<span class="w${c ? ' ' + c : ''}">${esc(w)}</span>`);
+  const parts = ws(bold).concat(ws(sub, 'sb'));
+  return `<div class="bar2 qh"><span class="qsrc">${parts.join('​')}${pts ? `​<span class="pt">${esc(pts)}점</span>` : ''}</span> <span class="tw"><i></i> ${toolsHTML(id)}</span></div>`;
+}
 function resultHTML(ok, extra){ return `<div class="result ${ok ? 'ok' : 'bad'}" id="result">${ok ? '정답입니다.' : '오답입니다.'}${extra || ''}</div>`; }
 // 통계 상자: 정답률 · 누적 풀이 · 평균 / 나의 풀이 시간 · 내가 푼 횟수 (서버 question_stats)
 function statInner(id, secs, times){
@@ -226,9 +233,7 @@ function problem(id){
     ${one ? `<div class="bar1"><h1>${esc(UNAME(keyOf(q)))}</h1><div class="nav"><span class="onetag">오답 노트에서 · 기록 안 남음</span></div></div>` : inS ? sessBar(S, id) : `<div class="bar1"><h1>${esc(UNAME(keyOf(q)))}</h1>
       <div class="nav"><a class="ic" ${prev ? `href="#/문항/${prev.id}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${L.length}</span>
         <a class="ic" ${next ? `href="#/문항/${next.id}"` : 'style="color:var(--line)"'}>›</a></div></div>`}
-    <div class="bar2"><span class="qno">${esc(q['출처'])}</span><span class="badge">${esc(q['자료유형'])}</span>${q['배점'] ? `<span class="sub">${esc(q['배점'])}점</span>` : ''}
-      <span style="flex:1"></span>
-      ${toolsHTML(id)}</div>
+    ${qheadHTML(id, q['출처'], '', q['배점'])}
     <div class="stem x">${q['문제']}</div>
     <div class="choices">${chHeadHTML(chHead(q['문제']), true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span></div>`).join('')}</div>
     <div class="qfoot">${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문항</a>` : '<span></span>'}<span class="sp"></span><span class="qchk" id="check"></span>
@@ -1373,7 +1378,7 @@ function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab
 function refreshPanel(id, sheet){ if (!document.body.classList.contains('panel-open')) return;
   ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[panelTab]?.(); }
 window.scUI = { reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
-  toolsHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
+  toolsHTML, qheadHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };
 // 아이패드 듀얼 모드(Split View)에서 창 폭을 바꾸면 홈 화면 앱이 옛 폭을 기억한 채 확대돼 오른쪽이 잘린다(원장 11/30 · 기주쌤 사진).
 // 창 크기가 바뀌면 화면 배율을 1로 되돌려 새 폭에 맞춰 다시 그리게 한다

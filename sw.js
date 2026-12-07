@@ -1,6 +1,6 @@
 // 사이큐브 앱 엔진(서비스워커) — 설치가 되게 하고, 늘 새 화면을 받는다(2026-11-04, 결정 D-493)
 // 같은 주소의 파일만 다루고 서버(슈퍼베이스) · 구글 로그인은 건드리지 않는다. 화면 파일은 매번 새것을 확인하고(no-cache), 끊기면 저장해 둔 것을 쓴다
-const VERSION = 'scicube-2026-12-07c';
+const VERSION = 'scicube-2026-12-07d';
 const IMG = 'scicube-img-1';   // 문항 그림(슈퍼베이스 비공개 저장소) — 주소 뒤 임시 열쇠는 빼고 그림 이름으로 담아 둔다(2026-11-20)
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(['./', './icons/icon-192.png'])).catch(() => {}));

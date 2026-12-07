@@ -162,12 +162,9 @@ function toolsHTML(id){
     <button class="ic" id="commBtn" title="커뮤니티(게시글)">${ICON.comm}</button>
     <button class="ic" id="aiBtn" title="AI에게 물어보기">${ICON.ai}</button></span>`;
 }
-// 문항 머리 줄(원장 12/07 시안 ⑲): 출처는 첫 줄 끝까지 채우고 모자라면 다음 줄 · 아이콘 여섯 개는 늘 마지막 줄 끝(오른쪽) · 「실험 · 그림 · 대화」 꼬리표 없음
-// 낱말 사이는 줄바꿈 자리(폭 없는 빈칸 ​)만 두고 간격은 여백으로 → 마지막 줄 양끝 맞춤이 늘어나는 곳은 아이콘 앞 한 곳뿐
+// 문항 머리 줄(원장 12/07 시안 ⑲ · ⑳ 「나」): 「실험 · 그림 · 대화」 꼬리표 없음 · 출처(+배점)는 한 줄 다 쓰고 · 아이콘 여섯 개는 늘 바로 아랫줄 오른쪽 끝(오른손 · 문항마다 같은 자리)
 function qheadHTML(id, bold, sub, pts){
-  const ws = (t, c) => String(t || '').split(/\s+/).filter(Boolean).map(w => `<span class="w${c ? ' ' + c : ''}">${esc(w)}</span>`);
-  const parts = ws(bold).concat(ws(sub, 'sb'));
-  return `<div class="bar2 qh"><span class="qsrc">${parts.join('​')}${pts ? `​<span class="pt">${esc(pts)}점</span>` : ''}</span> <span class="tw"><i></i> ${toolsHTML(id)}</span></div>`;
+  return `<div class="bar2 qh"><div class="qsrc">${esc(bold || '')}${sub ? ` <span class="sb">${esc(sub)}</span>` : ''}${pts ? ` <span class="pt">${esc(pts)}점</span>` : ''}</div><div class="qtl">${toolsHTML(id)}</div></div>`;
 }
 function resultHTML(ok, extra){ return `<div class="result ${ok ? 'ok' : 'bad'}" id="result">${ok ? '정답입니다.' : '오답입니다.'}${extra || ''}</div>`; }
 // 통계 상자: 정답률 · 누적 풀이 · 평균 / 나의 풀이 시간 · 내가 푼 횟수 (서버 question_stats)

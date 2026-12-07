@@ -1126,7 +1126,7 @@ function histV(){
     done.push(Object.assign({at: t.end || t.at, n: ids.length, ok: `${ids.filter(id => ans[id] && ans[id].ok).length} / ${ids.length}`, a: `<a href="#/테스트/${t.id}">답안지</a>`}, nm(t)));
   });
   let showAll = false;
-  // 달력(선생님 12/06 시안 ⑰): 한 달 전체 · 푼 날 = 날짜 아래 작은 점 · 날짜를 누르면 그날 시험지만 · 「달력 접기」 = 예전처럼 날짜별 전체 목록
+  // 달력(선생님 12/06 시안 ⑰ · 머리 가운데 ⑱ 12/07): 한 달 전체 · 푼 날 = 날짜 아래 작은 점 · 날짜를 누르면 그날 시험지만 · 「달력 접기」 = 예전처럼 날짜별 전체 목록
   const ymd = at => new Date(at).toLocaleDateString('sv-SE');
   let calFold = false; try { calFold = localStorage.getItem('sc.calFold') === '1'; } catch(e){}
   let calSel = null, calY = null, calM = null, calUser = false;   // calUser = 학생이 날짜 · 달을 직접 고름
@@ -1136,7 +1136,7 @@ function histV(){
     for (let k = 1; k <= nd; k++){ const s2 = new Date(calY, calM, k).toLocaleDateString('sv-SE');
       cells.push(`<button type="button" class="d${days.has(s2) ? '' : ' no'}${s2 === calSel ? ' sel' : ''}${s2 === td ? ' to' : ''}" data-day="${s2}">${k}<i></i></button>`); }
     for (let k = 1; cells.length % 7; k++) cells.push(`<span class="d mu">${k}<i></i></span>`);
-    return `<div class="hcal"><div class="hch"><button type="button" class="ar" data-mv="-1" aria-label="지난달">‹</button><b>${calY}년 ${calM + 1}월</b><button type="button" class="ar" data-mv="1" aria-label="다음 달">›</button><button type="button" class="fold" id="hFold">달력 접기</button></div>
+    return `<div class="hcal"><div class="hch"><button type="button" class="ar" data-mv="-1" aria-label="지난달">‹</button><b>${calY}년 ${calM + 1}월</b><button type="button" class="ar" data-mv="1" aria-label="다음 달">›</button></div>
       <div class="g">${['월', '화', '수', '목', '금', '토', '일'].map((w, i) => `<span class="w${i === 5 ? ' sa' : i === 6 ? ' su' : ''}">${w}</span>`).join('')}${cells.join('')}</div></div>`; };
   const draw = (rows, live) => {
     rows = rows.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -1148,9 +1148,9 @@ function histV(){
     const line = r => `<div class="hrow"><span class="grow">${esc(r.name)}${r.re ? '<span class="hre">다시</span>' : ''}${r.n ? ` <span class="sub">${r.n}문항</span>` : ''}</span><b>${r.ok}</b>${r.a}</div>`;
     const op = (live || []).concat(open.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))));
     const opH = op.length ? `<div class="hnow"><div class="hnh">● 풀다가 멈춘 시험지 ${op.length}</div>${op.map((r, i) => `<div class="${!showAll && i >= 3 ? 'hx' : ''}">${line(r)}</div>`).join('')}${!showAll && op.length > 3 ? `<button class="cgmore" type="button" id="hMore">${op.length - 3}개 더 보기</button>` : ''}</div>` : '';
-    const calTop = !rows.length ? '' : calFold ? `<div class="check" style="justify-content:flex-start;margin:8px 0 0"><button class="btn btn-s" type="button" id="hFold">달력 보기</button></div>` : calHTML(days);
+    const calTop = !rows.length || calFold ? '' : calHTML(days);
     const dayHead = calFold ? null : `<div class="hday">${new Date(calSel + 'T00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})} (${wk(calSel)}) · ${shown.length}장</div>`;
-    view.innerHTML = `<h1>내 시험지 <span class="h1s">끝낸 시험지 ${rows.length}</span></h1>` + opH + calTop
+    view.innerHTML = `<h1 class="hh1">내 시험지 <span class="h1s">끝낸 시험지 ${rows.length}</span>${rows.length ? `<button type="button" class="fold" id="hFold">${calFold ? '달력 보기' : '달력 접기'}</button>` : ''}</h1>` + opH + calTop
       + (!rows.length ? '<p class="exnote">아직 끝낸 시험지가 없어요. 단원별로 풀기 · 오늘의 문항 · 학원 모의평가를 풀면 여기에 한 줄씩 남아요.</p>'
         : calFold ? D.map(x => `<div class="hday">${x.d}</div>` + x.l.map(line).join('')).join('')
         : dayHead + (shown.length ? shown.map(line).join('') : '<p class="exnote">이날 끝낸 시험지가 없어요.</p>'));

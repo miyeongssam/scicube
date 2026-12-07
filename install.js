@@ -115,13 +115,26 @@
   window.addEventListener('appinstalled', () => { deferred = null; const b = document.getElementById('igBar'); if (b) b.remove(); });
 
   // 앱 엔진 등록 + 새 버전 띠
+  // 12/07 고침: 엔진이 바로 안 바뀌는 때(다른 탭 · 걸린 요청)에도 누르면 늘 새로 고침 — 화면 파일은 늘 새것을 받으므로(no-cache) 새로 고침만으로 새 화면.
+  // 누른 판(sw.js VERSION)은 기억해 같은 판 띠는 다시 안 띄움(원장 「눌러도 아무 반응이 없어」)
+  const swVer = () => fetch('sw.js?v=' + Date.now(), { cache: 'no-store' }).then(r => r.text()).then(t => (t.match(/scicube-[\w-]+/) || [''])[0]).catch(() => '');
   function newVersion(reg) {
     if (document.getElementById('igNew')) return;
-    const b = document.createElement('div');
-    b.id = 'igNew'; b.className = 'ig-bar ig-new';
-    b.innerHTML = '<button type="button" class="ig-go">🔄 새 버전이 있어요 · 새로 고침</button>';
-    b.onclick = () => { if (reg.waiting) reg.waiting.postMessage('skip'); else location.reload(); };
-    document.body.appendChild(b);
+    swVer().then(v => {
+      let seen = ''; try { seen = localStorage.getItem('sc.swSeen') || ''; } catch(e){}
+      if (v && v === seen) { if (reg.waiting) reg.waiting.postMessage('skip'); return; }
+      if (document.getElementById('igNew')) return;
+      const b = document.createElement('div');
+      b.id = 'igNew'; b.className = 'ig-bar ig-new';
+      b.innerHTML = '<button type="button" class="ig-go">🔄 새 버전이 있어요 · 새로 고침</button>';
+      b.onclick = () => {
+        try { if (v) localStorage.setItem('sc.swSeen', v); } catch(e){}
+        b.querySelector('button').textContent = '새로 고치는 중…';
+        if (reg.waiting) reg.waiting.postMessage('skip');
+        setTimeout(() => location.reload(), 800);
+      };
+      document.body.appendChild(b);
+    });
   }
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(reg => {

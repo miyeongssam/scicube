@@ -1152,10 +1152,11 @@ function histV(){
     const opH = op.length ? `<div class="hnow"><div class="hnh">● 풀다가 멈춘 시험지 ${op.length}</div>${op.map((r, i) => `<div class="${!showAll && i >= 3 ? 'hx' : ''}">${line(r)}</div>`).join('')}${!showAll && op.length > 3 ? `<button class="cgmore" type="button" id="hMore">${op.length - 3}개 더 보기</button>` : ''}</div>` : '';
     const calTop = !rows.length || calFold ? '' : calHTML(days);
     const dayHead = calFold ? null : `<div class="hday">${new Date(calSel + 'T00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})} (${wk(calSel)}) · ${shown.length}장</div>`;
-    view.innerHTML = `<h1 class="hh1">내 시험지 <span class="h1s">끝낸 시험지 ${rows.length}</span>${rows.length ? `<button type="button" class="fold" id="hFold">${calFold ? '달력 보기' : '달력 접기'}</button>` : ''}</h1>` + opH + calTop
+    // 달력 왼쪽 + 누른 날 목록 오른쪽(원장 12/07 시안 ㉑ · 휴대폰은 CSS가 위아래로)
+    view.innerHTML = `<h1 class="hh1">내 시험지 <span class="h1s">끝낸 시험지 ${rows.length}</span>${rows.length ? `<button type="button" class="fold" id="hFold">${calFold ? '달력 보기' : '달력 접기'}</button>` : ''}</h1>` + opH
       + (!rows.length ? '<p class="exnote">아직 끝낸 시험지가 없어요. 단원별로 풀기 · 오늘의 문항 · 학원 모의평가를 풀면 여기에 한 줄씩 남아요.</p>'
         : calFold ? D.map(x => `<div class="hday">${x.d}</div>` + x.l.map(line).join('')).join('')
-        : dayHead + (shown.length ? shown.map(line).join('') : '<p class="exnote">이날 끝낸 시험지가 없어요.</p>'));
+        : `<div class="hsplit">${calTop}<div class="hlist">${dayHead}${shown.length ? shown.map(line).join('') : '<p class="exnote">이날 끝낸 시험지가 없어요.</p>'}</div></div>`);
     const more = document.getElementById('hMore'); if (more) more.onclick = () => { showAll = true; draw(rows, live); };
     const fb = document.getElementById('hFold'); if (fb) fb.onclick = () => { calFold = !calFold; try { localStorage.setItem('sc.calFold', calFold ? '1' : ''); } catch(e){} draw(rows, live); };
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { calSel = b.dataset.day; calUser = true; draw(rows, live); });

@@ -288,7 +288,8 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 .wrap.nar{max-width:648px}
 /* 원장 12/06 「메뉴는 왼쪽 끝에 처박혀 있고 고개를 돌려 가며 읽어야 돼」: PC에서도 메뉴 + 본문을 한 덩어리로 가운데(최대 1100px) · 본문 기본 760px(읽는 글 — 학원앱_UI원칙) · 단원별로 풀기 세 칸만 넓게 */
 /* 선생님 12/06 시안 ⑮: 아이패드(가로 1366까지)는 예전처럼 메뉴 왼쪽 끝 + 본문 꽉 · 메뉴 + 본문 1100 가운데는 아주 넓은 PC에서만 */
-@media (min-width:1367px){
+/* 원장 12/07 시안 ㉑: 태블릿은 크기가 달라도 그 화면 폭에 맞춰 꽉 — 1100 가운데는 폭 1440 넘는 PC 모니터만(13인치 아이패드 프로 가로 1376도 꽉) */
+@media (min-width:1441px){
   body:not(.panel-open) .layout{max-width:1100px;margin:0 auto}
   body:not(.panel-open) .side{border-left:1px solid var(--line)}
   body:not(.panel-open) .top .in{max-width:1100px}
@@ -297,7 +298,10 @@ body.done .ch.mywrong .num{background:var(--danger);border-color:var(--danger);c
 @media (min-width:900px){ .wrap{margin-left:0;margin-right:auto} }
 .wrap{max-width:808px}
 .wrap.wide{max-width:1060px}
-@media (min-width:900px) and (max-width:1366px){ .wrap{max-width:1060px} .wrap.nar{max-width:760px} }   /* ⑮ 아이패드: 풀이 · 과목 화면은 꽉 · 목록은 읽기 좋은 760 */
+@media (max-width:1440px){ .wrap,.wrap.wide,.wrap.nar{max-width:none} .top .in{max-width:none} }   /* ㉑ 폭 1440까지(휴대폰 · 모든 태블릿 · 작은 노트북 창)는 홈 · 문제 · 시험지 · 목록 어느 화면이든 꽉 */
+@media (min-width:481px) and (max-width:1440px){ .g9{grid-template-columns:repeat(3,minmax(0,1fr))} }   /* ㉑ 과목 3 × 3 칸도 폭만큼 */
+.hsplit .hday:first-child{margin-top:14px}
+@media (min-width:600px) and (max-width:1440px){ .hsplit{display:flex;gap:22px;align-items:flex-start} .hsplit .hcal{width:360px;flex:none} .hsplit .hlist{flex:1;min-width:0} }   /* ㉑ 내 시험지: 달력 왼쪽 + 누른 날 목록 오른쪽 · 휴대폰만 위아래 · 1440 넘는 PC는 목록 폭이 좁아 예전처럼 위아래 */
 .h1s{font-size:15px;font-weight:500;color:var(--sub);margin-left:6px}
 details.ug{border:1px solid var(--line);border-radius:10px;margin:8px 0;overflow:hidden;background:#fff}
 details.ug>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 14px;cursor:pointer;font-size:16px}
@@ -519,7 +523,7 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="exam.js?v=28"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=53"></script>
+<script src="boot.js?v=54"></script>
 
 </body>
 </html>

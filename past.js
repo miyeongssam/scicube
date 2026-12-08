@@ -129,12 +129,38 @@
     V.innerHTML = `<div class="excrumb big"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b></div>
       <div class="ptools"><button class="btn btn-p" id="pDl">⬇ 시험지 내려받기</button><button class="btn btn-s pjump" id="pJump">답안 입력 ↓</button>
         <span class="pzoom"><button class="btn btn-s" data-z="-">－</button><span id="pZv">${zoom()}%</span><button class="btn btn-s" data-z="+">＋</button></span></div>
-      <div class="psolve"><div class="ppdf" id="pPdf" style="--pz:${zoom()}%"><p class="exnote">시험지를 불러오는 중…</p></div>
-        <aside class="pomr" id="pOmr"></aside></div>`;
+      <div class="psolve edge" id="pSolve"><div class="ppdf" id="pPdf" style="--pz:${zoom()}%"><p class="exnote">시험지를 불러오는 중…</p></div>
+        <aside class="pomr" id="pOmr"></aside><button class="pedge" id="pEdge" type="button" aria-label="답안지 꺼내기"><b>◂</b><span>답안지</span><small id="pEdgeN"></small></button></div>`;
+        // 원장 12/08 (갤럭시 엣지 패널처럼): ① 답안지는 오른쪽 끝 손잡이를 끌거나 눌러 꺼냄 · 화면 아무 데나 한 번 누르면 닫힘 · 답안지를 오른쪽으로 밀어 넣어도 닫힘
+    //   — 꺼내도 시험지는 비켜나지 않고 그 위에 뜸(시험지는 늘 화면 폭을 다 씀) · 좁은 화면(900px 이하)은 지금처럼 시험지 아래
+    // ② 마우스로 시험지를 끌어 옆 · 아래로 밀어 봄 ③ 크기 단추 줄은 내려도 위에 남음(CSS sticky)
+    { const SV = document.getElementById('pSolve'), O = document.getElementById('pOmr'), E = document.getElementById('pEdge'), wide = () => !matchMedia('(max-width:900px)').matches;
+      const setOpen = on => { SV.classList.toggle('open', on); O.style.transform = ''; O.style.transition = ''; };
+      // 손잡이: 누르면 꺼냄 · 왼쪽으로 끌면 손가락을 따라 나오다가 1/4 넘게 끌었으면 꺼냄
+      E.onpointerdown = ev => { if (!wide()) return; ev.preventDefault(); const x0 = ev.clientX, W = O.offsetWidth + 16; let dx = 0; O.style.transition = 'none';
+        const mv = e => { dx = Math.max(0, x0 - e.clientX); O.style.transform = `translateX(${Math.max(0, W - dx)}px)`; };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); setOpen(dx < 6 || dx > W / 4); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); };
+      // 닫기: 답안지 · 손잡이 밖을 한 번 누름
+      const outside = ev => { if (!SV.isConnected){ document.removeEventListener('pointerdown', outside, true); return; }
+        if (SV.classList.contains('open') && !O.contains(ev.target) && !E.contains(ev.target)) setOpen(false); };
+      document.addEventListener('pointerdown', outside, true);
+      // 닫기: 답안지를 오른쪽으로 밀기(손가락을 따라 들어감 · 1/4 넘게 밀면 닫힘)
+      O.addEventListener('pointerdown', ev => { if (!wide() || !SV.classList.contains('open')) return; const x0 = ev.clientX, y0 = ev.clientY, W = O.offsetWidth; let dx = 0, on = false;
+        const mv = e => { dx = e.clientX - x0; if (!on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - y0) * 1.5) { on = true; O.style.transition = 'none'; }
+          if (on) O.style.transform = `translateX(${Math.max(0, dx)}px)`; };
+        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (on) setOpen(dx < W / 4); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }); }
+    {      const P = document.getElementById('pPdf');
+      P.onpointerdown = ev => { if (ev.pointerType !== 'mouse' || ev.button !== 0 || P.scrollWidth <= P.clientWidth + 2) return;
+        ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY, l0 = P.scrollLeft, t0 = window.scrollY; P.classList.add('drag');
+        const mv = e => { P.scrollLeft = l0 - (e.clientX - x0); window.scrollTo(window.scrollX, t0 - (e.clientY - y0)); };
+        const up = () => { P.classList.remove('drag'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); }; }
     const omr = () => {
       const box = document.getElementById('pOmr'); if (!box) return;
       const ans = graded ? last.ans || {} : {}, sc = graded ? score(r, ans) : null;
-      const nPick = Object.values(picks).filter(Boolean).length;
+      const nPick = Object.values(picks).filter(Boolean).length, en = document.getElementById('pEdgeN'); if (en) en.textContent = graded ? '' : `${nPick} / ${r.n}`;
       box.innerHTML = `<div class="sheetgo st"><span class="sub">${graded ? '' : `고름 ${nPick} / ${r.n}`}</span>${graded ? `<span class="penscore">${sc.txt}</span>` : '<span style="flex:1"></span>'}
           ${graded ? '<button class="btn btn-s" id="pNew">새로 풀기</button>' : '<button class="btn btn-p" id="pGrade">채점하기</button>'}</div>
         <div class="sheet pen4">${Array.from({ length: r.n }, (_, i) => { const no = i + 1, a = ans[no];

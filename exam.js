@@ -7,6 +7,7 @@
 .exhead{position:sticky;top:57px;z-index:10;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 0;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
 .extime{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .extime.low{color:var(--danger)}
+.exsw{border:1px solid var(--line);border-radius:8px;background:#fff;padding:2px 10px;cursor:pointer;font-family:inherit;color:var(--ink)}.exsw.off{color:var(--sub)}
 .exomr{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 320px;min-width:0}
 .exbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%}
 .exnav{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
@@ -57,7 +58,8 @@
   const v = () => document.getElementById('view');
   let clock = null, track = null, keys = null;
   let live = null;   // 지금 풀고 있는 시험 {id, pause_ok, ans, secs} — 다른 곳으로 갈 때 멈춰 두거나 묻는다(검토 L2)
-  const stopClock = () => { if (window.scWake) window.scWake(false); if (clock) clearInterval(clock); if (track) clearInterval(track); if (keys) document.removeEventListener('keydown', keys); clock = track = keys = null; live = null; const m = document.getElementById('exM'); if (m) m.remove(); };
+  let runSave = null;   // 시험지에서 나갈 때 걸린 시간을 남김
+  const stopClock = () => { if (runSave) { const f = runSave; runSave = null; f(); } if (window.scWake) window.scWake(false); if (clock) clearInterval(clock); if (track) clearInterval(track); if (keys) document.removeEventListener('keydown', keys); clock = track = keys = null; live = null; const m = document.getElementById('exM'); if (m) m.remove(); };
   const STATUS = { published: '게시됨', draft: '준비 중', closed: '닫힘', retired: '내림' };   // 관리자에게 보이는 상태(원장 11/04 ③)
   const resetList = () => { if (window.scExamListReset) window.scExamListReset(); };
   const mmss = s => s == null ? '—' : `${Math.floor(s / 60)}분 ${s % 60}초`;
@@ -189,12 +191,46 @@
     const d = x.draft || {}, ans = Object.assign({}, d.answers || {}, getJ(akey)), secs = Object.assign({}, d.seconds || {}, getJ(skey));
     const xkey = akey + '.x', strike = getJ(xkey);
     const bkey = akey + '.b', bmark = getJ(bkey);   // 보기 ㄱ·ㄴ·ㄷ ○✕ {문항: {ㄱ: 'o'|'x'}} — 단원별 풀기와 같은 단추(원장 12/06 ①)   // 줄 그은 선지 {문항: [번호…]} — 이 기기에만(원장 11/10 U6)
+    const wkey = akey + '.w', w0 = getJ(wkey);
+    // 거꾸로 가는 시계는 학원 시험 첫 풀이(멈출 수 없는 시험)만 — 나머지는 눌러서 재는 시계(원장 12/08)
+    const ends = [x.minutes ? new Date(x.started_at).getTime() + (x.minutes * 60 + (x.paused_secs || 0)) * 1000 : null, x.closes_at ? new Date(x.closes_at).getTime() : null].filter(Boolean);
+    const end = !x.pause_ok && ends.length ? Math.min(...ends) : null;
+    run({ name: x.name, sub: x.try > 1 ? `${x.try}번째 풀이` : '', items: x.items, fix, ans, secs, akey, startAt, end,
+      saveAns: a => putJ(akey, a),
+      sw: end ? null : { sec: w0.sec || 0, on: !!w0.on, save: (sec, on) => putJ(wkey, { sec, on }) },
+      pause: x.pause_ok ? {
+        stop: async (a, sc) => { const { data: r } = await sb.rpc('exam_pause', { p_set: id, p_answers: a, p_seconds: sc }); resetList(); return !!(r && r.result === 'ok'); },
+        exit: () => { location.hash = evalCrumb()[0]; },
+        resume: at => take(id, false, at) } : null,
+      submit: async (a, sc) => {
+        const { data: r, error: er } = await sb.rpc('exam_submit', { p_set: id, p_answers: a, p_seconds: sc });
+        if (er || r.result === 'not_started') return false;
+        resetList();
+        try { [akey, skey, akey + '.x', akey + '.b', wkey].forEach(k => localStorage.removeItem(k)); } catch (y) {}
+        setViewTry(id, x.try); cache = null;
+        if (window.scSync.exams) window.scSync.exams();
+        location.replace(`#/시험/${id}/답안지`);   // 풀던 주소를 갈아 끼움 → ← 한 번이면 목록(원장 12/08 시안 ㉓ ⑥)
+        return true;
+      },
+      live: { id, pause_ok: x.pause_ok, ans, secs } });
+  }
+
+  // 시험지 하나(원장 12/08 「모든 시험지를 다 똑같이 — 코드 하나로」): 학원 시험 · 학원 숙제 · 내가 만든 시험지 · 보관함 · 오답 노트 묶음 · 오늘의 10문항이 모두 이 화면
+  // 위 줄 = 시계 · 답한 문항 · 번호 칸 · ‹ 이전 n/N 다음 › · ⏸ 멈춤 · 제출하기. 다른 것은 c(설정)만
+  // c = {name, sub, items:[{id,no,stem,choices,points}], fix, ans, secs, akey, startAt, saveAns(ans),
+  //      end(거꾸로 시계 끝 ms) | sw:{sec,on,save(sec,on)}(눌러서 재는 시계), pause:{stop,exit,resume}|null, submit(ans,secs)→true/false, live}
+  function run(c) {
+    stopClock();
+    const cfg = c;   // 선지 반복의 c 와 겹치지 않게
+    const x = { items: c.items, name: c.name }, ans = c.ans, secs = c.secs || {}, fix = c.fix || (t => t);
+    const akey = c.akey, skey = akey + '.s', xkey = akey + '.x', strike = getJ(xkey), bkey = akey + '.b', bmark = getJ(bkey);
+    const startAt = c.startAt;
     let cur = 0;
-    v().innerHTML = `<h1>${e(x.name)}${x.try > 1 ? ` <span class="exnote">${x.try}번째 풀이</span>` : ''}</h1>
-      <div class="exhead"><span class="extime" id="exT"></span><span class="exnote" id="exC"></span>
+    v().innerHTML = `<h1>${e(x.name)}${c.sub ? ` <span class="exnote">${c.sub}</span>` : ''}</h1>
+      <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>
         <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
           <span class="exnav"><button class="btn btn-s" id="exTP">‹ 이전</button><span class="exnote" id="exTN"></span><button class="btn btn-s" id="exTX">다음 ›</button>
-            ${x.pause_ok ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">제출하기</button></span></div></div>
+            ${c.pause ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">제출하기</button></span></div></div>
       <div id="exP"></div>`;
     const P = document.getElementById('exP');
     const paintBar = () => {
@@ -222,7 +258,7 @@
         if (window.scUI && window.scUI.lpEat(c)) return;
         const k = +c.dataset.k;
         if (ans[q.id] === k) delete ans[q.id]; else ans[q.id] = k;
-        putJ(akey, ans);
+        cfg.saveAns(ans);
         P.querySelectorAll('.ch').forEach(d => d.classList.toggle('sel', ans[q.id] === +d.dataset.k));
         paintBar(); sheetSync();
       });
@@ -264,7 +300,7 @@
         row.querySelector('.sn').onclick = () => show(i);
         row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
           if (ans[q.id] === k + 1) delete ans[q.id]; else ans[q.id] = k + 1;
-          putJ(akey, ans); paintBar(); sheetOpen();
+          cfg.saveAns(ans); paintBar(); sheetOpen();
           if (i === cur) P.querySelectorAll('.ch').forEach(c => c.classList.toggle('sel', ans[q.id] === +c.dataset.k));
         });
       });
@@ -276,18 +312,14 @@
     const closeAsk = () => { const m = document.getElementById('exM'); if (m) m.remove(); };
     const send = async () => {
       if (sending) return; sending = true; stopClock();
-      const { data: r, error: er } = await sb.rpc('exam_submit', { p_set: id, p_answers: ans, p_seconds: secs });
-      if (er || r.result === 'not_started') {
+      const ok = await c.submit(ans, secs);
+      if (!ok) {
         sending = false;
         const w = document.getElementById('exMW');
         if (w) w.textContent = '제출하지 못했습니다. 다시 눌러 주세요.'; else alert('제출하지 못했습니다. 다시 눌러 주세요.');
         return;
       }
-      closeAsk(); resetList();
-      try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); localStorage.removeItem(bkey); } catch (y) {}
-      setViewTry(id, x.try); cache = null;
-      if (window.scSync.exams) window.scSync.exams();
-      location.replace(`#/시험/${id}/답안지`);   // 풀던 주소를 갈아 끼움 → ← 한 번이면 목록(원장 12/08 시안 ㉓ ⑥)
+      closeAsk();
     };
     // 제출 확인 창: 답한 수 · 안 푼 번호(누르면 그 문항) · 주의 문구
     function ask() {
@@ -307,49 +339,51 @@
       m.querySelectorAll('.left a').forEach(a => a.onclick = () => { closeAsk(); show(+a.dataset.i); });
     }
     document.getElementById('exGo').onclick = ask;
-    // 멈춤(원장 11/03 · 12/08 ㉓): 문제를 가리고 [나가기] [계속 풀기]. 원장이 보낸 실전 평가(처음 풀이)에는 단추가 없다(D-492)
-    // 11/05 아이패드: 창이 떠 있는 동안에도 시계가 흘렀다 → [멈춤]을 누른 그 순간 서버에 멈춤을 적고 시계를 세운다. [계속 풀기]는 그 자리에서 다시 연다
+    const T = document.getElementById('exT'), mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+    const sw = c.sw ? { sec: c.sw.sec || 0, on: !!c.sw.on } : null;
+    const swSave = () => { if (sw && c.sw.save) c.sw.save(sw.sec, sw.on); };
+    // 멈춤: 문제를 가리고 [나가기] [계속 풀기]. 학원 시험 첫 풀이에는 단추가 없다(D-492)
     const pb = document.getElementById('exPause');
     if (pb) pb.onclick = async () => {
       P.style.visibility = 'hidden';
-      const left = document.getElementById('exT').textContent, n = paintBar(), at = cur;
+      const left = T.textContent.replace('▶ ', ''), n = paintBar(), at = cur;
       stopClock();
-      const { data: r } = await sb.rpc('exam_pause', { p_set: id, p_answers: ans, p_seconds: secs });
-      resetList();
-      if (!r || r.result !== 'ok') { alert('멈추지 못했습니다. 다시 눌러 주세요.'); return take(id, false, at); }
-      // 원장 12/08 시안 ㉓ 2판: 학원이 준 시험이라 지우기(그만두기) 없음 · 단추 둘 · 설명 한 줄
-      modal('시험을 멈출까요?', `<p>남은 시간 <b>${left}</b> · 답한 문항 ${n} / ${x.items.length}</p>
-        <p class="exnote">나가면 시계가 멈추고, 목록의 [이어 풀기]로 이어서 풀어요.</p>`,
-        [['나가기', () => { location.hash = evalCrumb()[0]; }], ['계속 풀기', () => take(id, false, at), true]]);
+      if (!(await c.pause.stop(ans, secs))) { alert('멈추지 못했습니다. 다시 눌러 주세요.'); return c.pause.resume(at); }
+      modal('시험을 멈출까요?', `<p>${c.end ? '남은 시간' : '걸린 시간'} <b>${left}</b> · 답한 문항 ${n} / ${x.items.length}</p>
+        <p class="exnote">나가면 목록의 [이어 풀기]로 이어서 풀어요.</p>`,
+        [['나가기', c.pause.exit], ['계속 풀기', () => c.pause.resume(at), true]]);
     };
     document.getElementById('exTP').onclick = () => show(cur - 1);
     document.getElementById('exTX').onclick = () => show(cur + 1);
-    // 키보드 ← → 로도 넘김(글 쓰는 칸에 있을 때 · 확인 창이 떠 있을 때는 빼고)
     keys = ev => {
       if (!document.getElementById('exO') || document.getElementById('exM') || /INPUT|TEXTAREA/.test(ev.target.tagName) || ev.target.isContentEditable) return;
       if (ev.key === 'ArrowRight') show(cur + 1); else if (ev.key === 'ArrowLeft') show(cur - 1);
     };
     document.addEventListener('keydown', keys);
     show(startAt || 0);
-    live = { id, pause_ok: x.pause_ok, ans, secs };
-    if (window.scWake) window.scWake(true);   // 시험 동안 화면이 꺼지지 않게(U5)
-    // 문항별 시간: 지금 열린 쪽의 문항에 1초씩
+    live = c.live || null;
+    runSave = swSave;
+    if (window.scWake) window.scWake(true);
     track = setInterval(() => {
       if (document.hidden || !document.getElementById('exO')) return;
       const q = x.items[cur]; secs[q.id] = (secs[q.id] || 0) + 1; putJ(skey, secs);
     }, 1000);
-    // 타이머: 서버가 시작을 기록한 때부터. 새로 고침해도 이어진다. 끝나면 저절로 낸다
-    const ends = [x.minutes ? new Date(x.started_at).getTime() + (x.minutes * 60 + (x.paused_secs || 0)) * 1000 : null, x.closes_at ? new Date(x.closes_at).getTime() : null].filter(Boolean);
-    const end = ends.length ? Math.min(...ends) : null, T = document.getElementById('exT');
-    if (end) {
+    if (c.end) {   // 거꾸로 가는 시계 — 끝나면 저절로 낸다
       const tick = () => {
         if (!document.getElementById('exT')) return stopClock();
-        const s = Math.max(0, Math.round((end - Date.now()) / 1000));
-        T.textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
-        T.classList.toggle('low', s <= 300);
-        if (s === 0) send();
+        const t = Math.max(0, Math.round((c.end - Date.now()) / 1000));
+        T.textContent = mmss(t); T.classList.toggle('low', t <= 300);
+        if (t === 0) send();
       };
       tick(); clock = setInterval(tick, 1000);
+    } else if (sw) {   // 눌러서 재는 시계: 누르면 1초씩 올라가고, 다시 누르면 섬(원장 12/08)
+      const paint = () => { T.textContent = (sw.on ? '' : '▶ ') + mmss(sw.sec); T.classList.toggle('off', !sw.on); };
+      T.onclick = () => { sw.on = !sw.on; paint(); swSave(); };
+      paint();
+      clock = setInterval(() => {
+        if (!document.getElementById('exT')) return stopClock();
+        if (sw.on && !document.hidden) { sw.sec++; paint(); if (sw.sec % 5 === 0) swSave(); }
+      }, 1000);
     }
   }
 
@@ -506,4 +540,5 @@
     return take(id, sub === '다시');
   };
   window.scExamStop = stopClock;
+  window.scRun = run;
 })();

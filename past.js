@@ -152,6 +152,7 @@
         const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (on) setOpen(dx < W / 4); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); }); }
     {      const P = document.getElementById('pPdf');
+      P.onpointerover = ev => { if (ev.pointerType === 'mouse') P.style.cursor = P.scrollWidth > P.clientWidth + 2 ? 'grab' : ''; };   // 확대해서 넘치면 손 모양 — 끌어 옮길 수 있다고 알려 줌
       P.onpointerdown = ev => { if (ev.pointerType !== 'mouse' || ev.button !== 0 || P.scrollWidth <= P.clientWidth + 2) return;
         ev.preventDefault(); const x0 = ev.clientX, y0 = ev.clientY, l0 = P.scrollLeft, t0 = window.scrollY; P.classList.add('drag');
         const mv = e => { P.scrollLeft = l0 - (e.clientX - x0); window.scrollTo(window.scrollX, t0 - (e.clientY - y0)); };

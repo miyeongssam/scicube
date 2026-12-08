@@ -68,6 +68,7 @@
   const key = (id, t) => 'sc.exam.' + id + '.t' + (t || 1);
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (x) { return {}; } };
   // 맨 위 길 이름 = 마지막에 본 과목의 「학원 모의평가」 탭 · 시험 이름은 목록과 같은 꼴(원장 12/08 시안 ㉓ ⑦)
+  const fromCrumb = () => { const F = window.scFrom ? window.scFrom(evalCrumb()) : {h: evalCrumb()[0], t: evalCrumb()[1]}; return [F.h, F.t]; };   // 답안지 길 이름 = 시험을 연 곳
   const evalCrumb = () => { let c = ''; try { c = sessionStorage.getItem('sc.evalSubj') || ''; } catch (y) {}
     const S = (window.SC_UNITS || []).find(u => u.code === c) || (window.SC_UNITS || []).find(u => u.code === 'IS1');
     return S ? [`#/과목/${S.code}/평가`, `${S.name} · 학원 모의평가`] : ['#/시험', '학원 모의평가']; };
@@ -200,7 +201,7 @@
       sw: end ? null : { sec: w0.sec || 0, on: !!w0.on, save: (sec, on) => putJ(wkey, { sec, on }) },
       pause: x.pause_ok ? {
         stop: async (a, sc) => { const { data: r } = await sb.rpc('exam_pause', { p_set: id, p_answers: a, p_seconds: sc }); resetList(); return !!(r && r.result === 'ok'); },
-        exit: () => { location.hash = evalCrumb()[0]; },
+        exit: () => window.scLeave(evalCrumb()),   // 시작한 곳으로 — 내가 만든 시험지와 같은 길(app.js scLeave · 원장 12/08)
         resume: at => take(id, false, at) } : null,
       submit: async (a, sc) => {
         const { data: r, error: er } = await sb.rpc('exam_submit', { p_set: id, p_answers: a, p_seconds: sc });
@@ -420,7 +421,7 @@
       v().innerHTML = `<h1>시험 결과</h1><div class="exscore">${r.score}점</div><p>맞힌 문항 ${r.correct} / ${r.count}</p><p class="exnote">이 시험은 닫혀서 문제와 해설은 볼 수 없습니다.</p>`;
       return;
     }
-    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="${evalCrumb()[0]}">${e(evalCrumb()[1])}</a> › <b>${e(short(r.name))}</b> › ${r.try}번째 풀이</div>
+    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="${fromCrumb()[0]}">${e(fromCrumb()[1])}</a> › <b>${e(short(r.name))}</b> › ${r.try}번째 풀이</div>
       <div class="exres"><div class="excard"><div class="sub">${r.try}번째 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
           <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">시험지 보기</a></div>
@@ -445,7 +446,7 @@
     window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}번째 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
     const firstBad = r.items.find(x => !x.ok);
-    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="${evalCrumb()[0]}">${e(evalCrumb()[1])}</a> › <a href="#/시험/${e(id)}/답안지">${e(short(r.name))}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
+    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="${fromCrumb()[0]}">${e(fromCrumb()[1])}</a> › <a href="#/시험/${e(id)}/답안지">${e(short(r.name))}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
         <div class="nav"><a class="ic" ${prev ? `href="${href(prev)}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${seq.length}</span>
           <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">
@@ -488,7 +489,7 @@
     const why = m.why || (!q.ok && !q.picked ? '시간 부족' : '');
     const chip = (attr, val, on, txt) => `<button class="chip ${on ? 'on' : ''}" data-${attr}="${e(val)}">${e(txt || val)}</button>`;
     box.innerHTML = q.ok ? chip('guess', '1', m.guess, '찍어서 맞힘')
-      : `<span class="sub">왜 틀렸나요?</span>${['개념 몰랐음', '실수', '시간 부족'].map(w => chip('why', w, why === w)).join('')}`;
+      : '';   // 「왜 틀렸나요?」 없앰(원장 12/08 「너무 복잡해」) · 찍어서 맞힘만 남김(빠지는 규칙 D-489)
     const save = patch => {
       const nm = Object.assign({ why, guess: m.guess }, patch);
       if (row) Object.assign(row, nm); else all.push(Object.assign({ q: q.id, ok: !!q.ok, at: r.at, c, p: q.picked || null }, nm));

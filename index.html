@@ -384,6 +384,17 @@ h1.hh1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1.hh1 .fold{margi
 .mmenu{position:absolute;z-index:1000;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px;min-width:140px}
 .mmenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;font:inherit;font-size:14px;padding:9px 10px;border-radius:6px;cursor:pointer;color:var(--text);text-align:left}
 .mmenu button:hover{background:var(--soft)}.mmenu button.dg{color:var(--danger)}
+/* 시안 ㉖ ⋮ 줄 · 보관함 · ㉗ 모든 목록 접기 하나로(원장 12/08) */
+.mmenu .msep{height:1px;background:var(--line);margin:4px 2px}
+h1.hh1 .harc{margin-left:auto}h1.hh1 .harc+.fold{margin-left:0}
+.hback{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:18px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;color:var(--text)}
+.hcnt{font-size:15px;font-weight:500;color:var(--sub)}
+.hfold details.us>.hrow:last-child,.evfold .utl>.evr:last-child{border-bottom:0}
+.hfold details.us .hrow{padding-left:12px}
+.evfold .utl{padding-bottom:6px}.evfold .evr{padding-left:12px}
+#nbList .utl{display:block}#nbList .usl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
+@media(max-width:420px){#nbList .usl{column-gap:12px}}
+.plist details.ut .prw{padding-left:12px}
 .snack{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1001;background:#191F28;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;display:flex;gap:18px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .snack button{border:0;background:none;color:#8FB0FF;font:inherit;font-weight:700;cursor:pointer;padding:4px}
 .evsub:first-child{margin-top:6px}
@@ -543,9 +554,9 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=7"></script>
 <script src="exam.js?v=29"></script>
-<script src="past.js?v=5"></script>
+<script src="past.js?v=6"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=57"></script>
+<script src="boot.js?v=58"></script>
 
 </body>
 </html>

@@ -62,6 +62,16 @@
       const years = [...new Set(all.map(r => r.year))].sort((a, b) => b - a);
       const list = base.filter(r => (s.y === '전체' || r.year === +s.y) && (s.m === '전체' || r.month === +s.m) && (s.e === '전체' || r.exam === s.e));
       const chips = (key, vals, fmt, muted) => vals.map(v => `<button class="pchip ${String(s[key]) === String(v) ? 'on' : ''} ${muted && muted(v) ? 'muted' : ''}" data-k="${key}" data-v="${esc(v)}">${esc(fmt ? fmt(v) : v)}</button>`).join('');
+      // 시행연도로 접기(원장 12/08 시안 ㉗ — 오답 노트와 같은 접기) · 처음엔 맨 위(새) 연도만 열림 · 열고 닫은 것은 기억 · 거르는 칩은 그대로
+      const prow = r => {
+          const t = pastTests(r.id).slice(-1)[0], sc = t ? score(r, t.ans || {}) : null;
+          return `<div class="prw"><div class="pt"><b>${esc(r.title)}</b>${sc ? `<div class="sub">내 점수 <b class="penscore" style="font-size:16px">${sc.txt}</b> · ${new Date(t.end).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</div>` : ''}</div>
+            <a class="btn btn-p" href="#/기출/풀기/${r.id}">풀기</a>
+            <button class="btn btn-s" data-open="${esc(r.q_file || '')}">문제지</button>
+            ${r.a_file ? `<button class="btn btn-s" data-open="${esc(r.a_file)}">해설</button>` : '<span class="btn btn-s muted" title="해설지가 없어요">해설 없음</span>'}</div>`; };
+      let po = null; try { po = JSON.parse(sessionStorage.getItem('sc.pastTree')); } catch (e) {}
+      const groups = [...new Set(list.map(r => r.year))].map((y, i) => { const l = list.filter(r => r.year === y), k = 'y' + y;
+        return `<details class="ut" data-tk="${k}" ${(po && k in po ? po[k] : i === 0) ? 'open' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>${y}년</b><span class="utn">${l.length}회</span></summary><div class="utl">${l.map(prow).join('')}</div></details>`; }).join('');
       V.innerHTML = `${H1}
         <div class="pfilter">
           ${host ? '' : `<div class="prow"><span class="plab">과목</span><div class="pchips">${chips('s', ['전체'].concat(SUBJ_CHIPS), null, v => v !== '전체' && !has.has(v))}</div></div>`}
@@ -71,15 +81,11 @@
           <div class="prow"><span class="plab">시험</span><div class="pchips">${chips('e', ['전체', '학평', '모평', '수능'], v => v === '전체' ? v : EXAM_NAME[v])}</div></div>
         </div>
         <div class="phead"><b>${list.length}회차</b><span class="sub">새것이 위</span></div>
-        <div class="plist">${list.length ? list.map(r => {
-          const t = pastTests(r.id).slice(-1)[0], sc = t ? score(r, t.ans || {}) : null;
-          return `<div class="prw"><div class="pt"><b>${esc(r.title)}</b>${sc ? `<div class="sub">내 점수 <b class="penscore" style="font-size:16px">${sc.txt}</b> · ${new Date(t.end).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</div>` : ''}</div>
-            <a class="btn btn-p" href="#/기출/풀기/${r.id}">풀기</a>
-            <button class="btn btn-s" data-open="${esc(r.q_file || '')}">문제지</button>
-            ${r.a_file ? `<button class="btn btn-s" data-open="${esc(r.a_file)}">해설</button>` : '<span class="btn btn-s muted" title="해설지가 없어요">해설 없음</span>'}</div>`; }).join('')
+        <div class="plist">${list.length ? groups
           : `<p class="exnote">${s.s !== '전체' && !has.has(s.s) ? '이 과목은 아직 올리지 않았어요. 정리가 끝나는 대로 올라와요.' : '이 조건에 맞는 회차가 없어요.'}</p>`}</div>
         <p class="exnote">정답률은 우리 학생 풀이가 쌓이면 생겨요.</p>`;
       V.querySelectorAll('.pchip').forEach(b => b.onclick = () => { s[b.dataset.k] = b.dataset.v; save(s); draw(); });
+      if (window.wireTree) wireTree(V, 'sc.pastTree');
       V.querySelectorAll('[data-open]').forEach(b => b.onclick = () => b.dataset.open && window.scPastOpen(b.dataset.open));
     };
     draw();

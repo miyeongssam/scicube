@@ -1176,15 +1176,19 @@ const examNice = name => { const m = String(name).match(/(\d+)\s*회\s*[—–-]
 window.scExamShort = n => examNice(n).replace(/^학원 모의평가 · /, '');
 // ⋮ 더 보기 메뉴 · 「되돌리기」 띠(원장 12/08 시안 ㉔ — 지우기는 늘 보이지 않게 · 묻는 창 대신 되돌리기)
 function moreMenu(btn, items){
-  document.querySelectorAll('.mmenu').forEach(m => m.remove());
-  const m = document.createElement('div'); m.className = 'mmenu'; m.setAttribute('role', 'menu');
+  // 같은 ⋮를 다시 누르면 닫기만(원장 12/08) — 손가락은 pointerdown에서 이미 닫혔으니 뒤따르는 click을 넘김 · 키보드는 열린 메뉴를 보고 닫음
+  if (btn._shut && Date.now() - btn._shut < 800){ btn._shut = 0; return; }
+  const open = [...document.querySelectorAll('.mmenu')].find(x => x._btn === btn);
+  document.querySelectorAll('.mmenu').forEach(x => x._close ? x._close() : x.remove());   // 닫을 때 바깥 누름 듣기도 같이 뗌
+  if (open){ btn.setAttribute('aria-expanded', 'false'); return; }
+  const m = document.createElement('div'); m.className = 'mmenu'; m.setAttribute('role', 'menu'); m._btn = btn; btn.setAttribute('aria-expanded', 'true');
   m.innerHTML = items.map((it, i) => `${it.sep ? '<div class="msep"></div>' : ''}<button type="button" role="menuitem" class="${it.danger ? 'dg' : ''}" data-i="${i}">${it.icon || ''}${it.label}</button>`).join('');   // sep = 위에 줄(삭제를 떼어 놓음 · 시안 ㉖)
   document.body.appendChild(m);
   const r = btn.getBoundingClientRect(), w = m.offsetWidth;
   m.style.top = (window.scrollY + r.bottom + 4) + 'px'; m.style.left = Math.max(8, window.scrollX + r.right - w) + 'px';
-  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); };
-  const out = ev => { if (!m.contains(ev.target)) close(); };
-  setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  const close = () => { m.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('pointerdown', out, true); };
+  const out = ev => { if (m.contains(ev.target)) return; if (btn.contains(ev.target)) btn._shut = Date.now(); close(); };
+  m._close = close; setTimeout(() => m.isConnected && document.addEventListener('pointerdown', out, true), 0);
   m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { close(); items[+b.dataset.i].run(); });
 }
 function snack(msg, undo){

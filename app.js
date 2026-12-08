@@ -1184,9 +1184,9 @@ function histV(){
         a: done ? `<span class="hdone">완료</span><a class="btn btn-s" href="#/테스트/${t.id}">답안지</a>${MO(t.id)}`
           : `<a class="btn btn-p" href="javascript:void 0" data-go="${t.id}">이어 풀기</a>${MO(t.id)}`});
     });
-    if (arc) out.forEach(r => { r.left = false; r.a = `<span class="hdone">${r.done ? '완료' : '이어 풀기 중'}</span><button type="button" class="btn btn-s" data-out="${r.id}">꺼내기</button>${MO(r.id)}`; });
+    if (arc) out.forEach(r => { r.left = false; });   // 보관함 줄도 목록과 같은 단추(답안지 · 이어 풀기) — 꺼내기는 ⋮ 안에만(원장 12/08 시안 ㉘)
     return out; };
-  let arcView = false;
+  let arcView = false; try { arcView = sessionStorage.getItem('sc.histArcBack') === '1'; sessionStorage.removeItem('sc.histArcBack'); } catch(e){}   // 보관함에서 답안지 → ← 면 보관함으로
   // 학원 모의평가 줄: 날짜 = 원장님이 낸 날(opens_at) · 과목 이름 · 남은 시간 · 점수만
   const acadRows = data => data.filter(s => s.open || (s.tries || []).length).map(s => {
     const tr = s.tries || [], last = tr[tr.length - 1], subj = (SUBJ[(s.subjects || [])[0]] || {}).name || '';
@@ -1219,8 +1219,13 @@ function histV(){
       putTest({id: t.id, status: '끝', ans: gradeIds(ids), end: new Date().toISOString(), last: ''}); draw(); snack('채점했어요'); };
     if (!un.length) return go();
     askBox(un.length === ids.length ? '아직 푼 문항이 없어요.' : `${un.map(id => t.ids.indexOf(id) + 1).join(' · ')}번을 아직 안 풀었어요.`, '여기까지 채점할까요?', [['취소', () => {}], ['채점하기', go, true]]); };
+  const wireRow = () => {   // 이어 풀기 · 답안지 단추(목록 · 보관함 같이) — 보관함에서 이어 풀면 저절로 꺼냄(지메일 답장 꼴 · 시안 ㉘)
+    view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.go); if (!t) return;
+      if (t.last || t.arc) putTest({id: t.id, last: '', arc: 0}); startSess(t.title, t.ids, false, true, t.id); });
+    view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
+    if (arcView) view.querySelectorAll('.hrow a.btn-s').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.histArcBack', '1'); } catch(e){} }));
+  };
   const wireMo = () => {
-    view.querySelectorAll('[data-out]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.out); if (t) unarc(t); });
     view.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.mo); if (!t) return;
       const del = {label: '삭제', icon: TRASH, danger: true, sep: true, run: () => { const was = t.status;
         putTest(Object.assign({id: t.id, status: '지움'}, keepDay(t))); draw();
@@ -1237,7 +1242,7 @@ function histV(){
       if (!ar.length){ arcView = false; return draw(); }
       view.innerHTML = `<h1 class="hh1"><button type="button" class="hback" id="hArcX" aria-label="내 시험지로">←</button>보관함 <span class="hcnt">${ar.length}장</span></h1>` + ar.map(line).join('');
       document.getElementById('hArcX').onclick = () => { arcView = false; draw(); };
-      wireMo(); return;
+      wireRow(); wireMo(); return;
     }
     const rows = (tab === 'acad' ? (acad || []) : mineRows()).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const days = new Set(rows.map(r => ymd(r.at))), lefts = new Set(rows.filter(r => r.left).map(r => ymd(r.at)));
@@ -1266,10 +1271,8 @@ function histV(){
     const fb = document.getElementById('hFold'); if (fb) fb.onclick = () => { listMode = !listMode; try { localStorage.setItem('sc.calFold', listMode ? '1' : ''); } catch(e){} draw(); };
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { calSel = b.dataset.day; calUser = true; draw(); });
     view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const d = new Date(calY, calM + (+b.dataset.mv), 1); calY = d.getFullYear(); calM = d.getMonth(); calUser = true; draw(); });
-    view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.go); if (!t) return; if (t.last) putTest({id: t.id, last: ''}); startSess(t.title, t.ids, false, true, t.id); });
     view.querySelectorAll('[data-start]').forEach(b => b.onclick = () => window.scExamGo(acadData.find(s => s.id === b.dataset.start)));
-    wireMo();
-    view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
+    wireRow(); wireMo();
     view.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.exam.view.' + b.dataset.vt, b.dataset.try); } catch(e){} }));
   };
   draw();

@@ -318,6 +318,9 @@ details.ug[open]>summary{background:var(--soft);border-bottom:1px solid var(--li
 .hrow .grow{flex:1;min-width:0}.hrow a{font-size:14px;white-space:nowrap}
 details.hopen{margin-top:16px;color:var(--sub);font-size:14px}details.hopen>summary{cursor:pointer;padding:6px 0}
 /* 원장 12/06 시안 ⑬ 내 시험지: 맨 위 풀다가 멈춘 시험지(모두 남김 · 3개 넘으면 더 보기) · 다시 꼬리표 · × 지우기 */
+.cgless{display:none;margin-left:auto;font-size:13px;font-weight:500;color:var(--primary);border:1px solid #BFD0FF;background:#fff;border-radius:14px;padding:3px 12px;cursor:pointer;font-family:inherit}   /* ㉒ 펼친 목록 접기 — 제목 줄 오른쪽 */
+.hnh .cgless{display:inline-block}.hnow .hnh{display:flex;align-items:center;gap:8px}
+.hnow,.cgsub{scroll-margin-top:70px}.cgsub .utsub{display:flex;align-items:center;gap:6px}.cgsub:has(.cg2.all) .cgless{display:inline-block}.cgfind .cgless{display:none!important}
 .hnow{background:#EEF3FF;border-radius:14px;padding:4px 16px 8px;margin:12px 0 4px}.hnh{font-size:14px;font-weight:700;color:var(--primary);padding-top:8px}.hnow .hrow{border-color:#DCE6FF}.hnow .hx{display:none}.hnow .btn{min-width:84px;justify-content:center}
 .hre{font-size:11px;font-weight:700;color:var(--sub);background:var(--soft);border-radius:8px;padding:1px 7px;margin-left:6px}
 .hdel{border:0;background:none;color:#8B95A1;font-size:20px;line-height:1;width:32px;height:32px;border-radius:8px;cursor:pointer}.hdel:hover{background:#DCE6FF;color:var(--text)}
@@ -523,7 +526,7 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="exam.js?v=28"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=54"></script>
+<script src="boot.js?v=55"></script>
 
 </body>
 </html>

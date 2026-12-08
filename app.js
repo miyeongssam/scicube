@@ -86,14 +86,14 @@ function conceptListHTML(code){
   let open = {}; try { open = JSON.parse(sessionStorage.getItem('sc.cgTree') || '{}'); } catch(e){}
   const grid = cs => { cs.sort((a, b) => b['문항'].length - a['문항'].length);
     return `<div class="cg2">${cs.map((c, i) => `<a class="cgc${i >= 8 ? ' cgx' : ''}" data-k="${esc((c['이름'] + ' ' + (c['다른이름'] || '')).toLowerCase())}" href="#/개념/${esc(c['이름'])}"><b>${esc(c['이름'])}</b><i>${c['문항'].length}</i></a>`).join('')}</div>`
-      + (cs.length > 8 ? `<button class="cgmore" type="button">${cs.length - 8}개 더 보기</button>` : ''); };
+      + (cs.length > 8 ? `<button class="cgmore" type="button" data-n="${cs.length - 8}">${cs.length - 8}개 더 보기</button>` : ''); };
   const box = (k, name, n, inner, empty) => `<details class="ut" data-tk="${esc(k)}" ${!empty && open[k] ? 'open' : ''} ${empty ? 'data-empty' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>${esc(name)}</b>${empty ? '' : `<span class="utn">${n}개</span>`}</summary>${empty ? '' : `<div class="utl">${inner}</div>`}</details>`;
   let html = `<input class="search nbq" id="find" placeholder="개념 찾기 (예: 내성, 엘니뇨)">`;
   UNITS.filter(S => !code || S.code === code).forEach(S => {
     const all = S.majors.map((m, mi) => { const subs = m.mids.flatMap(d => d.subs).filter(u => at[u.key]); return {m, mi, subs, n: subs.reduce((t, u) => t + at[u.key].length, 0)}; });
     if (S.code !== 'IS1' && !all.some(a => a.n)) return;
     html += `<section class="cgsec">${code ? '' : `<div class="utsubj">${esc(S.name)}</div>`}` + all.map(a => S.code !== 'IS1' && !a.n ? ''
-      : box(S.code + ':' + a.mi, a.m.name, a.n, a.subs.map(u => `<div class="cgsub"><div class="utsub">${esc(u.name)}<span class="sub">${at[u.key].length}개</span></div>${grid(at[u.key])}</div>`).join(''), !a.n)).join('') + '</section>';
+      : box(S.code + ':' + a.mi, a.m.name, a.n, a.subs.map(u => `<div class="cgsub"><div class="utsub">${esc(u.name)}<span class="sub">${at[u.key].length}개</span>${at[u.key].length > 8 ? '<button class="cgless" type="button">접기 ▲</button>' : ''}</div>${grid(at[u.key])}</div>`).join(''), !a.n)).join('') + '</section>';
   });
   if (!code){ const rest = Object.keys(at).filter(k => !UNITS.some(s2 => subsOf(s2).some(u => u.key === k))).flatMap(k => at[k]);
     if (rest.length) html += `<section class="cgsec">` + box('rest', '그 밖의 개념', rest.length, `<div class="cgsub">${grid(rest)}</div>`) + '</section>'; }
@@ -106,7 +106,11 @@ function wireFind(){
   let finding = false; root.classList.remove('cgfind');
   root.querySelectorAll('details.ut[data-empty]').forEach(d => d.querySelector('summary').addEventListener('click', ev => ev.preventDefault()));
   root.querySelectorAll('details.ut').forEach(d => d.addEventListener('toggle', () => { if (finding) return; const o = {}; root.querySelectorAll('details.ut').forEach(x => { if (x.open) o[x.dataset.tk] = 1; }); try { sessionStorage.setItem('sc.cgTree', JSON.stringify(o)); } catch(e){} }));
-  root.querySelectorAll('.cgmore').forEach(b => b.onclick = () => { b.previousElementSibling.classList.add('all'); b.remove(); });
+  // 「○개 더 보기」 ↔ 「접기 ▲」(원장 12/08 시안 ㉒): 펼치면 소단원 이름 줄 오른쪽 + 맨 아래에 접기 · 접으면 그 소단원 위로 돌아옴
+  const cgFold = (sub2, on) => { const g = sub2.querySelector('.cg2'), b = sub2.querySelector('.cgmore'); g.classList.toggle('all', on); b.textContent = on ? '접기 ▲' : `${b.dataset.n}개 더 보기`;
+    if (!on && sub2.getBoundingClientRect().top < 60) sub2.scrollIntoView({block: 'start'}); };
+  root.querySelectorAll('.cgmore').forEach(b => b.onclick = () => { const s2 = b.closest('.cgsub') || b.parentNode; cgFold(s2, !s2.querySelector('.cg2').classList.contains('all')); });
+  root.querySelectorAll('.cgless').forEach(b => b.onclick = () => cgFold(b.closest('.cgsub'), false));
   // 찾기: 맞는 개념만 남기고 그 단원을 펼침 · 지우면 전에 펼쳐 둔 대로(원장 12/06 ⑦)
   if (f) f.oninput = () => {
     const w = f.value.trim().toLowerCase(), hide = (el, off) => el.style.display = off ? 'none' : '';
@@ -1149,7 +1153,8 @@ function histV(){
     const wk = s2 => '일월화수목금토'[new Date(s2 + 'T00:00').getDay()];
     const line = r => `<div class="hrow"><span class="grow">${esc(r.name)}${r.re ? '<span class="hre">다시</span>' : ''}${r.n ? ` <span class="sub">${r.n}문항</span>` : ''}</span><b>${r.ok}</b>${r.a}</div>`;
     const op = (live || []).concat(open.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))));
-    const opH = op.length ? `<div class="hnow"><div class="hnh">● 풀다가 멈춘 시험지 ${op.length}</div>${op.map((r, i) => `<div class="${!showAll && i >= 3 ? 'hx' : ''}">${line(r)}</div>`).join('')}${!showAll && op.length > 3 ? `<button class="cgmore" type="button" id="hMore">${op.length - 3}개 더 보기</button>` : ''}</div>` : '';
+    // 펼치면 제목 줄 오른쪽 + 맨 아래 「접기 ▲」(원장 12/08 시안 ㉒) · 접으면 상자 위로
+    const opH = op.length ? `<div class="hnow"><div class="hnh">● 풀다가 멈춘 시험지 ${op.length}${showAll && op.length > 3 ? '<button class="cgless" type="button" data-less>접기 ▲</button>' : ''}</div>${op.map((r, i) => `<div class="${!showAll && i >= 3 ? 'hx' : ''}">${line(r)}</div>`).join('')}${op.length > 3 ? (showAll ? '<button class="cgmore" type="button" data-less>접기 ▲</button>' : `<button class="cgmore" type="button" id="hMore">${op.length - 3}개 더 보기</button>`) : ''}</div>` : '';
     const calTop = !rows.length || calFold ? '' : calHTML(days);
     const dayHead = calFold ? null : `<div class="hday">${new Date(calSel + 'T00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})} (${wk(calSel)}) · ${shown.length}장</div>`;
     // 달력 왼쪽 + 누른 날 목록 오른쪽(원장 12/07 시안 ㉑ · 휴대폰은 CSS가 위아래로)
@@ -1158,6 +1163,7 @@ function histV(){
         : calFold ? D.map(x => `<div class="hday">${x.d}</div>` + x.l.map(line).join('')).join('')
         : `<div class="hsplit">${calTop}<div class="hlist">${dayHead}${shown.length ? shown.map(line).join('') : '<p class="exnote">이날 끝낸 시험지가 없어요.</p>'}</div></div>`);
     const more = document.getElementById('hMore'); if (more) more.onclick = () => { showAll = true; draw(rows, live); };
+    view.querySelectorAll('[data-less]').forEach(b => b.onclick = () => { showAll = false; draw(rows, live); const h = view.querySelector('.hnow'); if (h && h.getBoundingClientRect().top < 60) h.scrollIntoView({block: 'start'}); });
     const fb = document.getElementById('hFold'); if (fb) fb.onclick = () => { calFold = !calFold; try { localStorage.setItem('sc.calFold', calFold ? '1' : ''); } catch(e){} draw(rows, live); };
     view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { calSel = b.dataset.day; calUser = true; draw(rows, live); });
     view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const d = new Date(calY, calM + (+b.dataset.mv), 1); calY = d.getFullYear(); calM = d.getMonth(); calUser = true; draw(rows, live); });

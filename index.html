@@ -367,6 +367,23 @@ h1.hh1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}h1.hh1 .fold{margi
 .hcal .d i{width:5px;height:5px;border-radius:50%;background:var(--primary);display:block}.hcal .d.no i{visibility:hidden}
 .hcal .d.mu{color:#C9D2DC;cursor:default}.hcal .d.mu i{visibility:hidden}
 .hcal .d.to{font-weight:700}.hcal .d.sel{background:var(--primary);color:#fff;font-weight:700}.hcal .d.sel i{background:#fff}
+/* 원장 12/08 시안 ㉔ 3판: 내 시험지 탭 둘 · 줄 = 이름 · N제 · [이어 풀기] 아니면 완료 [답안지] · 주황 점 = 남은 것 · ⋮ 메뉴 · 되돌리기 띠 */
+.hcal .d.lf i{background:#FF8A00}.hcal .d.sel.lf i{background:#FFD08A}
+.htabs{display:inline-flex;gap:4px;background:var(--soft);border-radius:10px;padding:3px;margin-left:8px;vertical-align:middle}
+.htabs button{border:0;background:none;font:inherit;font-size:14px;font-weight:500;color:#6B7684;padding:6px 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.htabs button.on{background:#fff;color:var(--text);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.1)}.htabs em{font-style:normal;color:var(--primary);font-weight:700}
+.hrow{min-height:46px;padding:4px 0}.hrow .btn{min-width:84px;justify-content:center}
+.hdone{font-size:14px;color:#8B95A1;white-space:nowrap}.hleft{font-size:14px;font-weight:700;color:var(--primary);white-space:nowrap}
+.hgap{width:32px;flex:none}.hsum{font-weight:500;color:#8B95A1;margin-left:8px}
+.hsubj{font-size:12px;color:#6B7684;background:var(--soft);border-radius:4px;padding:1px 6px;margin-right:6px;white-space:nowrap}
+.hmo{width:32px;height:32px;flex:none;border:0;background:none;border-radius:50%;color:#8B95A1;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.hmo:hover,.hmo:focus-visible{background:#E3EBFF;color:var(--text)}
+@media (pointer:coarse){.hmo{width:44px;height:44px;margin:-6px -6px -6px 0}}
+.mmenu{position:absolute;z-index:1000;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);padding:6px;min-width:140px}
+.mmenu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;font:inherit;font-size:14px;padding:9px 10px;border-radius:6px;cursor:pointer;color:var(--text);text-align:left}
+.mmenu button:hover{background:var(--soft)}.mmenu button.dg{color:var(--danger)}
+.snack{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:1001;background:#191F28;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;display:flex;gap:18px;align-items:center;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.snack button{border:0;background:none;color:#8FB0FF;font:inherit;font-weight:700;cursor:pointer;padding:4px}
 .evsub:first-child{margin-top:6px}
 /* 원장 12/06 시안 ⑫: 학원 모의평가 = 대단원 큰 제목 · 한 줄(이름 · 상태 · 단추) · 맨 위 풀다가 멈춘 시험 */
 .evnow{background:#EEF3FF;border-radius:14px;padding:4px 16px;margin:12px 0 6px}.evnh{font-size:14px;font-weight:700;color:var(--primary);padding-top:8px}.evnow .evr{border-color:#DCE6FF;padding-left:0}.evnow .evr:last-child{border-bottom:0}
@@ -523,10 +540,10 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=7"></script>
-<script src="exam.js?v=28"></script>
+<script src="exam.js?v=29"></script>
 <script src="past.js?v=5"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=55"></script>
+<script src="boot.js?v=56"></script>
 
 </body>
 </html>

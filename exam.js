@@ -65,6 +65,26 @@
   const when = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
   const key = (id, t) => 'sc.exam.' + id + '.t' + (t || 1);
   const getJ = k => { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (x) { return {}; } };
+  // 맨 위 길 이름 = 마지막에 본 과목의 「학원 모의평가」 탭 · 시험 이름은 목록과 같은 꼴(원장 12/08 시안 ㉓ ⑦)
+  const evalCrumb = () => { let c = ''; try { c = sessionStorage.getItem('sc.evalSubj') || ''; } catch (y) {}
+    const S = (window.SC_UNITS || []).find(u => u.code === c) || (window.SC_UNITS || []).find(u => u.code === 'IS1');
+    return S ? [`#/과목/${S.code}/평가`, `${S.name} · 학원 모의평가`] : ['#/시험', '학원 모의평가']; };
+  const short = n => window.scExamShort ? window.scExamShort(n) : n;
+  // 시간이 다 된 시험은 목록을 열 때 저절로 낸다 — 「시간 다 됨 · 제출하기」를 보이지 않음(시안 ㉓ ③). 낸 개수를 돌려줌
+  window.scExamExpire = async list => {
+    let n = 0;
+    for (const s of (list || []).filter(s => s.open && s.started && s.left === 0)) {
+      try {
+        const { data: x } = await sb.rpc('exam_start', { p_set: s.id, p_retry: false });
+        if (!x || x.result !== 'ok' || x.submitted) continue;
+        const ak = key(s.id, x.try), d = x.draft || {};
+        const { data: r } = await sb.rpc('exam_submit', { p_set: s.id, p_answers: Object.assign({}, d.answers || {}, getJ(ak)), p_seconds: Object.assign({}, d.seconds || {}, getJ(ak + '.s')) });
+        if (r && r.result !== 'closed' && r.result !== 'not_started') { n++; try { ['', '.s', '.x', '.b'].forEach(t => localStorage.removeItem(ak + t)); } catch (y) {} }
+      } catch (y) {}
+    }
+    if (n) { resetList(); if (window.scSync && window.scSync.exams) window.scSync.exams(); }
+    return n;
+  };
   const putJ = (k, o) => { try { localStorage.setItem(k, JSON.stringify(o)); } catch (x) {} };
   // 복습할 풀이 번호(몇 번째) — 없으면 마지막 풀이
   const TKEY = id => 'sc.exam.view.' + id;
@@ -267,7 +287,7 @@
       try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); localStorage.removeItem(bkey); } catch (y) {}
       setViewTry(id, x.try); cache = null;
       if (window.scSync.exams) window.scSync.exams();
-      location.hash = `#/시험/${id}/답안지`;
+      location.replace(`#/시험/${id}/답안지`);   // 풀던 주소를 갈아 끼움 → ← 한 번이면 목록(원장 12/08 시안 ㉓ ⑥)
     };
     // 제출 확인 창: 답한 수 · 안 푼 번호(누르면 그 문항) · 주의 문구
     function ask() {
@@ -287,7 +307,7 @@
       m.querySelectorAll('.left a').forEach(a => a.onclick = () => { closeAsk(); show(+a.dataset.i); });
     }
     document.getElementById('exGo').onclick = ask;
-    // 멈춤(원장 11/03): 문제를 가리고 [계속 풀기] [그만두기] [나중에 이어 풀기]. 원장이 보낸 실전 평가(처음 풀이)에는 단추가 없다
+    // 멈춤(원장 11/03 · 12/08 ㉓): 문제를 가리고 [나가기] [계속 풀기]. 원장이 보낸 실전 평가(처음 풀이)에는 단추가 없다(D-492)
     // 11/05 아이패드: 창이 떠 있는 동안에도 시계가 흘렀다 → [멈춤]을 누른 그 순간 서버에 멈춤을 적고 시계를 세운다. [계속 풀기]는 그 자리에서 다시 연다
     const pb = document.getElementById('exPause');
     if (pb) pb.onclick = async () => {
@@ -297,15 +317,10 @@
       const { data: r } = await sb.rpc('exam_pause', { p_set: id, p_answers: ans, p_seconds: secs });
       resetList();
       if (!r || r.result !== 'ok') { alert('멈추지 못했습니다. 다시 눌러 주세요.'); return take(id, false, at); }
+      // 원장 12/08 시안 ㉓ 2판: 학원이 준 시험이라 지우기(그만두기) 없음 · 단추 둘 · 설명 한 줄
       modal('시험을 멈출까요?', `<p>남은 시간 <b>${left}</b> · 답한 문항 ${n} / ${x.items.length}</p>
-        <p class="exnote">이어 풀기: 시험 목록에서 [이어 풀기]를 누르면 남은 시간부터 다시 풉니다. 고른 답도 그대로 남습니다.<br>그만두기: 이번 풀이를 지우고 나갑니다.</p>`,
-        [['계속 풀기', () => take(id, false, at)],
-         ['그만두기', () => modal('이번 풀이를 지울까요?', '<p class="exnote">고른 답과 시간이 모두 지워집니다. 다음에 들어오면 처음부터 풉니다.</p>',
-            [['돌아가기', () => take(id, false, at)], ['지우고 나가기', async () => {
-              await sb.rpc('exam_quit', { p_set: id }); resetList();
-              try { localStorage.removeItem(akey); localStorage.removeItem(skey); localStorage.removeItem(xkey); localStorage.removeItem(bkey); } catch (y) {}
-              location.hash = '#/시험'; }, true]])],
-         ['나중에 이어 풀기', () => { location.hash = '#/시험'; }, true]]);
+        <p class="exnote">나가면 시계가 멈추고, 목록의 [이어 풀기]로 이어서 풀어요.</p>`,
+        [['나가기', () => { location.hash = evalCrumb()[0]; }], ['계속 풀기', () => take(id, false, at), true]]);
     };
     document.getElementById('exTP').onclick = () => show(cur - 1);
     document.getElementById('exTX').onclick = () => show(cur + 1);
@@ -371,7 +386,7 @@
       v().innerHTML = `<h1>시험 결과</h1><div class="exscore">${r.score}점</div><p>맞힌 문항 ${r.correct} / ${r.count}</p><p class="exnote">이 시험은 닫혀서 문제와 해설은 볼 수 없습니다.</p>`;
       return;
     }
-    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="#/시험">시험 목록</a> › <b>${e(r.name)}</b> › ${r.try}번째 풀이</div>
+    v().innerHTML = `<div class="omrpage"><div class="excrumb"><a href="${evalCrumb()[0]}">${e(evalCrumb()[1])}</a> › <b>${e(short(r.name))}</b> › ${r.try}번째 풀이</div>
       <div class="exres"><div class="excard"><div class="sub">${r.try}번째 풀이 · ${day(r.at)}</div><div class="exscore">${r.score}점</div>
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
           <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">시험지 보기</a></div>
@@ -396,7 +411,7 @@
     window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}번째 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
     const firstBad = r.items.find(x => !x.ok);
-    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="#/시험">시험 목록</a> › <a href="#/시험/${e(id)}/답안지">${e(r.name)}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
+    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="${evalCrumb()[0]}">${e(evalCrumb()[1])}</a> › <a href="#/시험/${e(id)}/답안지">${e(short(r.name))}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
         <div class="nav"><a class="ic" ${prev ? `href="${href(prev)}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${seq.length}</span>
           <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
       <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">

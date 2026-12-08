@@ -966,7 +966,8 @@ function subjectV(code, tab, arg){
   // 원장 12/06 시안 ②: 받은 시험 메뉴 대신 여기 한 곳 · 같은 범위끼리 묶어 「1회 · 2회 · 1회」가 섞이지 않게 · 이름의 「사이큐브 모의평가」 반복은 뺌 · 회마다 푼 기록(1번째 · 2번째)
   if (tab === '평가'){ view.innerHTML = head + '<p class="exnote">불러오는 중…</p>';
     try { sessionStorage.setItem('sc.evalSubj', code); } catch(e){}
-    examList().then(data => {
+    examList().then(async data => {
+      if (window.scExamExpire && await window.scExamExpire(data)) data = await examList(true);   // 시간 다 된 시험은 저절로 냄(시안 ㉓ ③)
       const mine = data.filter(s => (s.subjects || []).includes(code));
       // 원장 12/06 「넘버링이 없어 알 길이 없어」: 그 과목 대단원(Ⅰ~Ⅵ)을 다 적고 누르면 펼침 · 안에 소단원 번호(1~32)와 이름 · 그 아래 회
       const U = []; let no = 0; S0.majors.forEach((m, mi) => m.mids.forEach(d => d.subs.forEach(u => U.push({mi, no: ++no, name: u.name, flat: u.name.replace(/\s/g, '')}))));
@@ -980,18 +981,18 @@ function subjectV(code, tab, arg){
       // 멈춤 규칙 글은 줄에 안 적음 — 처음 「시작하기」 창에서만(시안 ⑨ A · exam.js scExamGo · 서버 exam_pause_allowed 그대로)
       const fullName = s => s.u ? s.u.name + ' ' + s.label : s.all ? '전체 범위 ' + s.label : s.label;
       const draftOf = s => s.status && s.status !== 'published';
-      const btn = s => { const n = (s.tries || []).length; return !s.open ? null : s.started ? [s.left === 0 ? '제출하기' : '이어 풀기', `#/시험/${s.id}`, 1] : n ? ['다시 풀기', ''] : [window.scIsAdmin && draftOf(s) ? '미리 풀기' : '시작하기', '', 1]; };
+      const btn = s => { const n = (s.tries || []).length; return !s.open ? null : s.started ? ['이어 풀기', `#/시험/${s.id}`, 1] : n ? ['다시 풀기', ''] : [window.scIsAdmin && draftOf(s) ? '미리 풀기' : '시작하기', '', 1]; };
       const stat = s => { const tr = s.tries || [], last = tr[tr.length - 1];
-        if (s.open && s.started) return s.left === 0 ? '<span class="pri">시간 다 됨</span>' : `<span class="pri">푸는 중</span> ${mmss2(s.left) || '1분'} 남음`;   // 남은 시간 0 = 열면 exam.js 가 바로 냄
+        if (s.open && s.started) return `<span class="pri">${mmss2(s.left) || '1분'} 남음</span>`;   // 「푸는 중」 뺌 — 단추가 「이어 풀기」(원장 12/08 시안 ㉓ ①)
         const sc = last ? `<a class="evsc" href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${last.try}">${last.score}점</a> <span class="sub">${last.correct}/${last.count}</span>` : '';
         return !s.open ? (sc ? sc + ' · ' : '') + '닫힘' : sc || '<span class="sub">아직 안 풂</span>'; };
       const btnHTML = s => { const b = btn(s); return b ? `<a class="btn ${b[2] ? 'btn-p' : 'btn-s'}" href="${b[1] || 'javascript:void 0'}" ${b[1] ? '' : `data-go="${esc(s.id)}"`}>${b[0]}</a>` : ''; };
       const row = s => `<div class="evr ${draftOf(s) ? 'draft' : ''}"><span class="evn">${esc(fullName(s))}${draftOf(s) ? '<span class="evtag">원장님만 보임</span>' : ''}${s.closes_at && s.open ? ` <span class="sub">· ${dd(s.closes_at)}까지</span>` : ''}</span><span class="evst">${stat(s)}</span>${btnHTML(s)}</div>`;
-      const now = L.filter(s => s.open && s.started);
-      let html = now.length ? `<div class="evnow"><div class="evnh">● 풀다가 멈춘 시험 ${now.length}</div>${now.map(s => `<div class="evr"><span class="evn">${esc(fullName(s))}${s.u ? ` <span class="sub">· ${esc(S0.majors[s.u.mi].name)}</span>` : ''}</span><span class="evst"><span class="pri">${s.left === 0 ? '시간 다 됨' : (mmss2(s.left) || '1분') + ' 남음'}</span></span>${btnHTML(s)}</div>`).join('')}</div>` : '';
+      // 맨 위 「풀다가 멈춘 시험」 상자 뺌 — 이어 풀기는 제 줄에서 한 번만(원장 12/08 시안 ㉓ ⓪)
+      let html = '';
       const allL = L.filter(s => s.all), other = L.filter(s => !s.all && !s.u);
       const sec = (title, list, sub) => `<div class="evmaj ${list.length ? '' : 'off'}"><b>${title}</b>${list.length ? `<span class="utn">${list.length}회</span>` : ''}${sub ? `<span class="evms">${sub}</span>` : ''}</div>` + list.map(row).join('');
-      if (allL.length) html += sec('전체 범위', allL, '여러 단원을 섞은 시험');
+      if (allL.length) html += sec('전체 범위', allL);   // 「여러 단원을 섞은 시험」 뺌(시안 ㉓ ②)
       S0.majors.forEach((m, mi) => { const inM = L.filter(s => s.u && s.u.mi === mi).sort((a, b) => a.u.no - b.u.no || a.nth - b.nth); html += sec(esc(m.name), inM, inM.length ? '' : '아직 없음'); });
       if (other.length) html += sec('그 밖', other);
       view.innerHTML = head + (L.length ? html : '<p class="exnote">이 과목의 학원 모의평가는 아직 없습니다.</p>');
@@ -1117,71 +1118,107 @@ const testNice = title => { const re = / · 다시$/.test(title); return {t: tit
 const examNice = name => { const m = String(name).match(/(\d+)\s*회\s*[—–-]\s*(.+)$/); if (!m) return String(name).replace(/^사이큐브\s*/, '');
   const r = m[2].trim(), flat = r.replace(/\s/g, ''), u = r === '전체' ? null : UNITS.flatMap(subsOf).find(x => x.name.replace(/\s/g, '') === flat);
   return `학원 모의평가 · ${r === '전체' ? '전체 범위' : u ? u.name : r} ${m[1]}회`; };
+window.scExamShort = n => examNice(n).replace(/^학원 모의평가 · /, '');
+// ⋮ 더 보기 메뉴 · 「되돌리기」 띠(원장 12/08 시안 ㉔ — 지우기는 늘 보이지 않게 · 묻는 창 대신 되돌리기)
+function moreMenu(btn, items){
+  document.querySelectorAll('.mmenu').forEach(m => m.remove());
+  const m = document.createElement('div'); m.className = 'mmenu'; m.setAttribute('role', 'menu');
+  m.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" class="${it.danger ? 'dg' : ''}" data-i="${i}">${it.icon || ''}${it.label}</button>`).join('');
+  document.body.appendChild(m);
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth;
+  m.style.top = (window.scrollY + r.bottom + 4) + 'px'; m.style.left = Math.max(8, window.scrollX + r.right - w) + 'px';
+  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); };
+  const out = ev => { if (!m.contains(ev.target)) close(); };
+  setTimeout(() => document.addEventListener('pointerdown', out, true), 0);
+  m.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { close(); items[+b.dataset.i].run(); });
+}
+function snack(msg, undo){
+  document.querySelectorAll('.snack').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'snack'; d.setAttribute('role', 'status');
+  d.innerHTML = `<span>${msg}</span>${undo ? '<button type="button">되돌리기</button>' : ''}`;
+  document.body.appendChild(d);
+  const t = setTimeout(() => d.remove(), 5000);
+  if (undo) d.querySelector('button').onclick = () => { clearTimeout(t); d.remove(); undo(); };
+}
+const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>';
+// 내 시험지(원장 12/08 시안 ㉔ 3판): 탭 둘 「내가 만든 시험지」 · 「학원 모의평가 N」 — 섞지 않음 · 화면 = 달력 + 누른 날 목록만
+// 줄 = 이름 · N제 · [이어 풀기] 아니면 「완료 [답안지]」 · 달력 점: 파랑 = 다 끝낸 날 · 주황 = 남은 것이 있는 날 · 「목록 보기」 = 날짜별 전부
+// 지우기는 내가 만든 시험지의 ⋮ 메뉴 안에만 → 「되돌리기」 띠(학원 시험은 지우지 않음)
 function histV(){
   document.body.classList.remove('done'); crumbSet('내 시험지');
-  const res = loadRes(), pick = loadPick();
   const dd = at => new Date(at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'});
-  const done = [], open = [];
-  const nm = t => { const x = testNice(t.title); return {name: x.t, re: x.re}; };
-  loadTests().filter(t => t.past && t.status === '끝').forEach(t => done.push({at: t.end || t.at, name: t.title, n: t.n || 0, ok: t.score || '',
-    a: `<a href="#/기출/풀기/${t.past}" data-show="${t.id}">답안지</a>`}));
-  loadTests().filter(t => !t.past && t.status !== '지움' && (t.ids || []).some(id => byId[id])).forEach(t => {
-    const ids = t.ids.filter(id => byId[id]), ans = t.ans || {};
-    if (t.status !== '끝'){ const got = ids.filter(id => res[id] || (pick[id] || {}).sel).length;
-      open.push(Object.assign({at: t.upd || t.at, n: ids.length, ok: `${got} / ${ids.length} 고름`, a: `<a class="btn btn-p" href="javascript:void 0" data-go="${t.id}">이어 풀기</a><button class="hdel" type="button" data-del="${t.id}" title="지우기" aria-label="이 시험지 지우기">×</button>`}, nm(t))); return; }
-    done.push(Object.assign({at: t.end || t.at, n: ids.length, ok: `${ids.filter(id => ans[id] && ans[id].ok).length} / ${ids.length}`, a: `<a href="#/테스트/${t.id}">답안지</a>`}, nm(t)));
-  });
-  let showAll = false;
-  // 달력(선생님 12/06 시안 ⑰ · 머리 가운데 ⑱ 12/07): 한 달 전체 · 푼 날 = 날짜 아래 작은 점 · 날짜를 누르면 그날 시험지만 · 「달력 접기」 = 예전처럼 날짜별 전체 목록
   const ymd = at => new Date(at).toLocaleDateString('sv-SE');
-  let calFold = false; try { calFold = localStorage.getItem('sc.calFold') === '1'; } catch(e){}
+  const wk = s2 => '일월화수목금토'[new Date(s2 + 'T00:00').getDay()];
+  const mineRows = () => {
+    const out = [];
+    loadTests().filter(t => t.past && t.status === '끝').forEach(t => out.push({at: t.end || t.at, name: t.title, n: t.n || 0, left: false,
+      a: `<span class="hdone">완료</span><a class="btn btn-s" href="#/기출/풀기/${t.past}" data-show="${t.id}">답안지</a><span class="hgap"></span>`}));
+    loadTests().filter(t => !t.past && t.status !== '지움' && (t.ids || []).some(id => byId[id])).forEach(t => {
+      const n = t.ids.filter(id => byId[id]).length, x = testNice(t.title);
+      if (t.status !== '끝') out.push({at: t.upd || t.at, name: x.t, re: x.re, n, left: true,
+        a: `<a class="btn btn-p" href="javascript:void 0" data-go="${t.id}">이어 풀기</a><button class="hmo" type="button" data-mo="${t.id}" aria-label="더 보기" title="더 보기">⋮</button>`});
+      else out.push({at: t.end || t.at, name: x.t, re: x.re, n, left: false,
+        a: `<span class="hdone">완료</span><a class="btn btn-s" href="#/테스트/${t.id}">답안지</a><span class="hgap"></span>`});
+    });
+    return out; };
+  // 학원 모의평가 줄: 날짜 = 원장님이 낸 날(opens_at) · 과목 이름 · 남은 시간 · 점수만
+  const acadRows = data => data.filter(s => s.open || (s.tries || []).length).map(s => {
+    const tr = s.tries || [], last = tr[tr.length - 1], subj = (SUBJ[(s.subjects || [])[0]] || {}).name || '';
+    const at = s.opens_at || (tr[0] && tr[0].at) || new Date().toISOString();
+    const draft = s.status && s.status !== 'published';
+    const a = s.open && s.started ? `<span class="hleft">${Math.max(1, Math.round((s.left || 0) / 60))}분 남음</span><a class="btn btn-p" href="#/시험/${esc(s.id)}">이어 풀기</a>`
+      : last ? `<span class="hdone">${last.score}점</span><a class="btn btn-s" href="#/시험/${esc(s.id)}/답안지" data-vt="${esc(s.id)}" data-try="${last.try}">답안지</a>`
+      : `<a class="btn btn-p" href="javascript:void 0" data-start="${esc(s.id)}">${window.scIsAdmin && draft ? '미리 풀기' : '시작하기'}</a>`;
+    return {at, name: window.scExamShort(s.name), subj, n: s.count, left: !!(s.open && !last) || !!(s.open && s.started), a: a + '<span class="hgap"></span>'}; });
+  let tab = 'mine'; try { tab = sessionStorage.getItem('sc.histTab') === 'acad' ? 'acad' : 'mine'; } catch(e){}
+  let listMode = false; try { listMode = localStorage.getItem('sc.calFold') === '1'; } catch(e){}
   let calSel = null, calY = null, calM = null, calUser = false;   // calUser = 학생이 날짜 · 달을 직접 고름
-  const calHTML = days => {
+  let acad = null, acadData = [];   // null = 아직 안 불러옴
+  const calHTML = (days, lefts) => {
     const first = new Date(calY, calM, 1), lead = (first.getDay() + 6) % 7, nd = new Date(calY, calM + 1, 0).getDate(), td = today();
     const cells = []; for (let k = 0; k < lead; k++){ const d = new Date(calY, calM, k - lead + 1); cells.push(`<span class="d mu">${d.getDate()}<i></i></span>`); }
     for (let k = 1; k <= nd; k++){ const s2 = new Date(calY, calM, k).toLocaleDateString('sv-SE');
-      cells.push(`<button type="button" class="d${days.has(s2) ? '' : ' no'}${s2 === calSel ? ' sel' : ''}${s2 === td ? ' to' : ''}" data-day="${s2}">${k}<i></i></button>`); }
+      cells.push(`<button type="button" class="d${days.has(s2) ? '' : ' no'}${lefts.has(s2) ? ' lf' : ''}${s2 === calSel ? ' sel' : ''}${s2 === td ? ' to' : ''}" data-day="${s2}">${k}<i></i></button>`); }
     for (let k = 1; cells.length % 7; k++) cells.push(`<span class="d mu">${k}<i></i></span>`);
     return `<div class="hcal"><div class="hch"><button type="button" class="ar" data-mv="-1" aria-label="지난달">‹</button><b>${calY}년 ${calM + 1}월</b><button type="button" class="ar" data-mv="1" aria-label="다음 달">›</button></div>
       <div class="g">${['월', '화', '수', '목', '금', '토', '일'].map((w, i) => `<span class="w${i === 5 ? ' sa' : i === 6 ? ' su' : ''}">${w}</span>`).join('')}${cells.join('')}</div></div>`; };
-  const draw = (rows, live) => {
-    rows = rows.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
-    const days = new Set(rows.map(r => ymd(r.at)));
+  const line = r => `<div class="hrow"><span class="grow">${r.subj ? `<span class="hsubj">${esc(r.subj)}</span>` : ''}${esc(r.name)}${r.re ? '<span class="hre">다시</span>' : ''}${r.n ? ` <span class="sub">${r.n}제</span>` : ''}</span>${r.a}</div>`;
+  const tally = l => { const dn = l.filter(r => !r.left).length, lf = l.length - dn; return [dn ? `완료 ${dn}` : '', lf ? `${tab === 'acad' ? '남은 것' : '이어 풀기'} ${lf}` : ''].filter(Boolean).join(' · '); };
+  const draw = () => {
+    const rows = (tab === 'acad' ? (acad || []) : mineRows()).slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const days = new Set(rows.map(r => ymd(r.at))), lefts = new Set(rows.filter(r => r.left).map(r => ymd(r.at)));
     if (!calUser){ calSel = days.has(today()) ? today() : rows.length ? ymd(rows[0].at) : today(); const c0 = new Date(calSel + 'T00:00'); calY = c0.getFullYear(); calM = c0.getMonth(); }
-    const shown = calFold ? rows : rows.filter(r => ymd(r.at) === calSel);
-    const D = []; shown.forEach(r => { const d = dd(r.at); if (!D.length || D[D.length - 1].d !== d) D.push({d, l: []}); D[D.length - 1].l.push(r); });
-    const wk = s2 => '일월화수목금토'[new Date(s2 + 'T00:00').getDay()];
-    const line = r => `<div class="hrow"><span class="grow">${esc(r.name)}${r.re ? '<span class="hre">다시</span>' : ''}${r.n ? ` <span class="sub">${r.n}문항</span>` : ''}</span><b>${r.ok}</b>${r.a}</div>`;
-    const op = (live || []).concat(open.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))));
-    // 펼치면 제목 줄 오른쪽 + 맨 아래 「접기 ▲」(원장 12/08 시안 ㉒) · 접으면 상자 위로
-    const opH = op.length ? `<div class="hnow"><div class="hnh">● 풀다가 멈춘 시험지 ${op.length}${showAll && op.length > 3 ? '<button class="cgless" type="button" data-less>접기 ▲</button>' : ''}</div>${op.map((r, i) => `<div class="${!showAll && i >= 3 ? 'hx' : ''}">${line(r)}</div>`).join('')}${op.length > 3 ? (showAll ? '<button class="cgmore" type="button" data-less>접기 ▲</button>' : `<button class="cgmore" type="button" id="hMore">${op.length - 3}개 더 보기</button>`) : ''}</div>` : '';
-    const calTop = !rows.length || calFold ? '' : calHTML(days);
-    const dayHead = calFold ? null : `<div class="hday">${new Date(calSel + 'T00:00').toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})} (${wk(calSel)}) · ${shown.length}장</div>`;
-    // 달력 왼쪽 + 누른 날 목록 오른쪽(원장 12/07 시안 ㉑ · 휴대폰은 CSS가 위아래로)
-    view.innerHTML = `<h1 class="hh1">내 시험지 <span class="h1s">끝낸 시험지 ${rows.length}</span>${rows.length ? `<button type="button" class="fold" id="hFold">${calFold ? '달력 보기' : '달력 접기'}</button>` : ''}</h1>` + opH
-      + (!rows.length ? '<p class="exnote">아직 끝낸 시험지가 없어요. 단원별로 풀기 · 오늘의 문항 · 학원 모의평가를 풀면 여기에 한 줄씩 남아요.</p>'
-        : calFold ? D.map(x => `<div class="hday">${x.d}</div>` + x.l.map(line).join('')).join('')
-        : `<div class="hsplit">${calTop}<div class="hlist">${dayHead}${shown.length ? shown.map(line).join('') : '<p class="exnote">이날 끝낸 시험지가 없어요.</p>'}</div></div>`);
-    const more = document.getElementById('hMore'); if (more) more.onclick = () => { showAll = true; draw(rows, live); };
-    view.querySelectorAll('[data-less]').forEach(b => b.onclick = () => { showAll = false; draw(rows, live); const h = view.querySelector('.hnow'); if (h && h.getBoundingClientRect().top < 60) h.scrollIntoView({block: 'start'}); });
-    const fb = document.getElementById('hFold'); if (fb) fb.onclick = () => { calFold = !calFold; try { localStorage.setItem('sc.calFold', calFold ? '1' : ''); } catch(e){} draw(rows, live); };
-    view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { calSel = b.dataset.day; calUser = true; draw(rows, live); });
-    view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const d = new Date(calY, calM + (+b.dataset.mv), 1); calY = d.getFullYear(); calM = d.getMonth(); calUser = true; draw(rows, live); });
+    const toDo = acadData.filter(s => s.open && !(s.tries || []).length).length;
+    const showAcad = acadData.length > 0;   // 받은 학원 시험이 없으면 탭을 숨김(학원 안 다니는 학생)
+    const tabs = showAcad ? `<div class="htabs" role="tablist"><button type="button" role="tab" class="${tab === 'mine' ? 'on' : ''}" data-tab="mine" aria-selected="${tab === 'mine'}">내가 만든 시험지</button><button type="button" role="tab" class="${tab === 'acad' ? 'on' : ''}" data-tab="acad" aria-selected="${tab === 'acad'}">학원 모의평가${toDo ? ` <em>${toDo}</em>` : ''}</button></div>` : '';
+    const D = []; rows.forEach(r => { const d = ymd(r.at); if (!D.length || D[D.length - 1].d !== d) D.push({d, l: []}); D[D.length - 1].l.push(r); });
+    const shown = rows.filter(r => ymd(r.at) === calSel);
+    const empty = tab === 'acad' ? (acad === null ? '<p class="exnote">불러오는 중…</p>' : '<p class="exnote">아직 받은 학원 모의평가가 없어요.</p>')
+      : '<p class="exnote">아직 시험지가 없어요. 단원별로 풀기 · 오늘의 문항 · 오답 노트로 풀면 여기에 한 줄씩 남아요.</p>';
+    view.innerHTML = `<h1 class="hh1">내 시험지 ${tabs}${rows.length ? `<button type="button" class="fold" id="hFold">${listMode ? '달력 보기' : '목록 보기'}</button>` : ''}</h1>`
+      + (!rows.length ? empty
+        : listMode ? D.map(x => `<div class="hday">${dd(x.d + 'T00:00')} (${wk(x.d)})</div>` + x.l.map(line).join('')).join('')
+        : `<div class="hsplit">${calHTML(days, lefts)}<div class="hlist"><div class="hday">${dd(calSel + 'T00:00')} (${wk(calSel)}) · ${shown.length}장${shown.length ? `<span class="hsum">${tally(shown)}</span>` : ''}</div>${shown.length ? shown.map(line).join('') : '<p class="exnote">이날 시험지가 없어요.</p>'}</div></div>`);
+    view.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; calUser = false; try { sessionStorage.setItem('sc.histTab', tab); } catch(e){} draw(); });
+    const fb = document.getElementById('hFold'); if (fb) fb.onclick = () => { listMode = !listMode; try { localStorage.setItem('sc.calFold', listMode ? '1' : ''); } catch(e){} draw(); };
+    view.querySelectorAll('[data-day]').forEach(b => b.onclick = () => { calSel = b.dataset.day; calUser = true; draw(); });
+    view.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const d = new Date(calY, calM + (+b.dataset.mv), 1); calY = d.getFullYear(); calM = d.getMonth(); calUser = true; draw(); });
     view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.go); if (t) startSess(t.title, t.ids, false, true, t.id); });
-    view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const t = loadTests().find(x => x.id === b.dataset.del); if (!t) return;
-      if (!confirm(`「${testNice(t.title).t}」 풀던 시험지를 지울까요?\n지우면 「풀다가 멈춘 시험지」에서 빠져요.`)) return;
-      putTest({id: t.id, status: '지움'}); const i = open.findIndex(r => r.a.includes(`data-del="${t.id}"`)); if (i >= 0) open.splice(i, 1); draw(rows, live); });
+    view.querySelectorAll('[data-start]').forEach(b => b.onclick = () => window.scExamGo(acadData.find(s => s.id === b.dataset.start)));
+    view.querySelectorAll('[data-mo]').forEach(b => b.onclick = () => moreMenu(b, [{label: '삭제', icon: TRASH, danger: true, run: () => {
+      const t = loadTests().find(x => x.id === b.dataset.mo); if (!t) return; const was = t.status;
+      putTest({id: t.id, status: '지움'}); draw();
+      snack('시험지를 지웠어요', () => { putTest({id: t.id, status: was}); draw(); }); }}]));
     view.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.pastShow', b.dataset.show); } catch(e){} }));
     view.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { try { sessionStorage.setItem('sc.exam.view.' + b.dataset.vt, b.dataset.try); } catch(e){} }));
   };
-  draw(done);
-  examList().then(data => {
-    const ex = [], live = [];
-    data.forEach(s2 => { (s2.tries || []).forEach(t => ex.push({at: t.at, name: examNice(s2.name), re: t.try > 1, n: t.count, ok: `${t.correct} / ${t.count}`,
-      a: `<a href="#/시험/${esc(s2.id)}/답안지" data-vt="${esc(s2.id)}" data-try="${t.try}">답안지</a>`}));
-      if (s2.open && s2.started) live.push({at: '9', name: examNice(s2.name), re: (s2.tries || []).length > 0, n: s2.count, ok: s2.left === 0 ? '시간 다 됨' : `${Math.max(1, Math.round((s2.left || 0) / 60))}분 남음`, a: `<a class="btn btn-p" href="#/시험/${esc(s2.id)}">${s2.left === 0 ? '제출하기' : '이어 풀기'}</a>`}); });
-    if ((ex.length || live.length) && decodeURIComponent(location.hash) === '#/내시험지') draw(done.concat(ex), live);
-  }).catch(() => {});
+  draw();
+  examList().then(async data => {
+    if (window.scExamExpire && await window.scExamExpire(data)) data = await examList(true);   // 시간 다 된 시험은 저절로 냄(시안 ㉓ ③)
+    acadData = data || []; acad = acadRows(acadData);
+    if (!acadData.length && tab === 'acad') tab = 'mine';
+    if (decodeURIComponent(location.hash) === '#/내시험지') draw();
+  }).catch(() => { acad = []; });
 }
 
 // 도구: 과목과 상관없는 것 — 개념 카드 · 타이머 · 메모장 · 플래시카드 · 실험 앱(과학 앱 L-115 것을 그대로)
@@ -1266,7 +1303,7 @@ function notebookV(){
     // 대단원 접기 → 소단원 번호 · 이름 → 메모 한 줄(제목 · 날짜) — 원장 12/06 「카드로 만들지 말고 한 줄」. 여러 단원에 걸친 메모는 각 단원에
     const rows = [];
     list.forEach(x => { const first = (x.n.qids || []).find(q => byId[q]);
-      const line = `<div class="utr"><a class="t" href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}">${hl(x.title, w)}</a><span class="d">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'}).replace(/\.\s?/g, '/').replace(/\/$/, '') : ''}</span><button class="utx" data-del="${x.k}" title="이 메모 지우기" aria-label="이 메모 지우기">✕</button></div>`;
+      const line = `<div class="utr"><a class="t" href="${first ? '#/문항/' + first : 'javascript:void 0'}" data-nb="${x.k}">${hl(x.title, w)}</a><span class="d">${x.at ? new Date(x.at).toLocaleDateString('ko-KR', {month: 'numeric', day: 'numeric'}).replace(/\.\s?/g, '/').replace(/\/$/, '') : ''}</span><button class="hmo" type="button" data-mo="${x.k}" title="더 보기" aria-label="더 보기">⋮</button></div>`;
       const keys = [...new Set((x.n.qids || []).filter(q => byId[q]).map(q => keyOf(byId[q])))];
       (keys.length ? keys : ['']).forEach(k => rows.push({key: k, html: line})); });
     document.getElementById('nbList').innerHTML = !items.length ? '<p class="exnote">아직 메모가 없어요. 문제 화면 연필 단추로 쓰면 여기에 모여요.</p>'
@@ -1274,8 +1311,11 @@ function notebookV(){
     if (w || tag) document.querySelectorAll('#nbList details.ut:not([data-empty])').forEach(d => d.open = true);   // 찾을 때는 다 펼침
     wireTree(document.getElementById('nbList'), w || tag ? 'sc.nbTreeQ' : 'sc.nbTree');
     view.querySelectorAll('[data-nb]').forEach(a => a.addEventListener('click', () => { pendingMemo = '메모'; }));
-    view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const k = b.dataset.del, n = loadNotes()[k]; if (!n || !confirm(`「${noteTitle(n)}」 메모를 지울까요?`)) return;
-      saveNote(k, Object.assign({}, n, {del: true, t: new Date().toISOString()})); const i = items.findIndex(x => x.k === k); if (i >= 0) items.splice(i, 1); draw(); });
+    // ✕ 대신 ⋮ → 🗑 삭제 → 「되돌리기」(원장 12/08 시안 ㉔ 「같이 바꿔」 · 펜 · 손가락이 스쳐 지워지지 않게)
+    view.querySelectorAll('#nbList [data-mo]').forEach(b => b.onclick = () => moreMenu(b, [{label: '삭제', icon: TRASH, danger: true, run: () => {
+      const k = b.dataset.mo, n = loadNotes()[k]; if (!n) return;
+      saveNote(k, Object.assign({}, n, {del: true, t: new Date().toISOString()})); const i = items.findIndex(x => x.k === k), it = items[i]; if (i >= 0) items.splice(i, 1); draw();
+      snack('메모를 지웠어요', () => { saveNote(k, Object.assign({}, n, {del: false, t: new Date().toISOString()})); if (it) items.splice(Math.max(0, i), 0, it); draw(); }); }}]));
   };
   document.getElementById('nbQ').oninput = e => { qtxt = e.target.value; sessionStorage.setItem('sc.nbq', qtxt); draw(); };
   view.querySelectorAll('.nbtag').forEach(b => b.onclick = () => { tag = tag === b.dataset.tag ? '' : b.dataset.tag; sessionStorage.setItem('sc.nbt', tag); draw(); });

@@ -735,16 +735,27 @@ const isBad = x => !x.ok || x.guess;
 const isWrongL = l => l.some(isBad) && !(l.length >= 2 && l.slice(-2).every(x => !isBad(x)));
 function wrongIds(h){ return Object.keys(h).filter(id => byId[id] && isWrongL(h[id])); }
 // 익힌 문항(원장 12/08 「오답 맞힌 것을 모아 놓은 박스」): 틀린 적이 있고 두 번 연달아 맞혀 오답 노트에서 빠진 문항
-// 다시 볼 날 = 마지막으로 맞힌 날 + 7일(연달아 2번) · 14일(3번) · 30일(4번 이상) → 그날 오늘의 10문항 「다시 볼 날」에 나옴 · 틀리면 틀린 문항으로 돌아감
+// 다시 볼 날 = 익힌 날(연달아 두 번째 맞힘) + 7일 → 다시 볼 날이 된 뒤에 맞히면 그날 + 14일 → 그다음 + 30일 · 틀리면 틀린 문항으로 돌아감
+// 다시 볼 날 전에 또 맞힌 것은 간격을 늘리지 않는다(원장 12/15 — 하루에 세 번 맞혀 7일을 건너뛰고 30일로 뛰던 버그)
 const isMasteredL = l => l.some(isBad) && !isWrongL(l);
 function masteredIds(h){ return Object.keys(h).filter(id => byId[id] && isMasteredL(h[id])); }
-function masterDays(l){ let n = 0; for (let i = l.length - 1; i >= 0 && !isBad(l[i]); i--) n++; return n <= 2 ? 7 : n === 3 ? 14 : 30; }
+const MASTER_GAPS = [7, 14, 30];
+const dayOf = at => new Date(at).toLocaleDateString('sv-SE');
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00'); t.setDate(t.getDate() + n); return t.toLocaleDateString('sv-SE'); };
+function masterDue(l){
+  let b = -1; l.forEach((x, i) => { if (isBad(x)) b = i; });
+  const ok = l.slice(b + 1);   // 마지막으로 틀린 뒤의 맞힘들(익힌 문항이면 둘 이상)
+  let s = 0, due = addDays(dayOf(ok[1].at), MASTER_GAPS[0]);
+  for (let i = 2; i < ok.length; i++) { const d = dayOf(ok[i].at); if (d >= due) { s = Math.min(s + 1, MASTER_GAPS.length - 1); due = addDays(d, MASTER_GAPS[s]); } }
+  return due;
+}
 // 까닭(오답노트 틀린 문항 탭): 가장 최근에 틀린(찍은) 풀이 기준
 const WHY_TABS = ['개념 몰랐음', '실수', '시간 부족', '찍어서 맞힘', '까닭 안 고름'];
 function whyOf(l){ const x = [...(l || [])].reverse().find(isBad); return !x ? '' : x.ok ? '찍어서 맞힘' : (x.why || '까닭 안 고름'); }
 // 다시 볼 날(U9 · 원장 11/10): 틀림 · 찍어서 맞힘 = 다음 날, 맞힘 + 「다시 볼 때」 쉬움 7일 · 보통 3일 · 어려움 1일. 그 날이 되면 오늘의 문항에 먼저 나온다
 const EASE_DAYS = {'쉬움': 7, '보통': 3, '어려움': 1};
-function dueDay(l){ const x = l && l[l.length - 1]; if (!x) return null; const d = !x.ok || x.guess ? 1 : isMasteredL(l) ? masterDays(l) : EASE_DAYS[x.ease]; if (!d) return null;
+function dueDay(l){ const x = l && l[l.length - 1]; if (!x) return null; if (!isBad(x) && isMasteredL(l)) return masterDue(l);
+  const d = !x.ok || x.guess ? 1 : EASE_DAYS[x.ease]; if (!d) return null;
   const t = new Date(x.at); t.setDate(t.getDate() + d); return t.toLocaleDateString('sv-SE'); }
 function isDue(h, id){ const d = dueDay(h[id]); return !!d && d <= today(); }
 function memoIds(){ return Q.filter(q => { try { return (localStorage.getItem('sc.memo.' + q.id) || '').replace(/<[^>]+>/g, '').trim(); } catch(e){ return false; } }).map(q => q.id); }

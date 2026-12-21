@@ -197,7 +197,7 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=57';
+  s.src = 'app.js?v=58';
   window.scIsAdmin = isAdmin;
   document.body.appendChild(s);
   const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');
@@ -222,6 +222,8 @@ async function main() {
     return linkScreen();
   }
   showGate('<p>문제를 불러오는 중입니다…</p>');
+  // 내 과목(이용권) — 없는 과목은 「수강생 전용」으로 그림(원장 12/21 · 서버 009)
+  try { const { data: ms } = await sb.rpc('my_subjects'); window.scMySubj = Array.isArray(ms) ? ms : null; } catch (e) {}
   try { await loadData(); try { await window.scSync.init(session.user.id); } catch (e) {} startApp(acc.role === 'admin'); }
   catch (e) { waitScreen('<p>문제를 불러오지 못했습니다. 잠시 뒤 다시 열어 주세요.</p>'); }
 }

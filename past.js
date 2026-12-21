@@ -12,6 +12,9 @@
   const picksKey = id => 'sc.pastPick.' + id;
   const loadPicks = id => { try { return JSON.parse(localStorage.getItem(picksKey(id)) || '{}'); } catch (e) { return {}; } };
   const savePicks = (id, p) => { try { localStorage.setItem(picksKey(id), JSON.stringify(p)); } catch (e) {} };
+  // 물리 · 화학 · 생명 시험지는 그 과목 이용권이 있어야 열림(원장 12/21 · 서버 009) — 통합 · 지구는 모두
+  const GRP = { phy: ['PH2', 'ME2', 'EQ3'], che: ['CH2', 'MT2', 'CR3'], bio: ['BI2', 'CM2', 'BG3'] };
+  const locked = r => { const m = /-(phy|che|bio)\d/.exec(r.q_file || ''), my = window.scMySubj; return !!(m && Array.isArray(my) && !GRP[m[1]].some(c => my.includes(c))); };
   const pastTests = id => (window.loadTests ? loadTests() : []).filter(t => t.past === id && t.status === '끝');
 
   async function rows() {
@@ -66,9 +69,9 @@
       const prow = r => {
           const t = pastTests(r.id).slice(-1)[0], sc = t ? score(r, t.ans || {}) : null;
           return `<div class="prw"><div class="pt"><b>${esc(r.title)}</b>${sc ? `<div class="sub">내 점수 <b class="penscore" style="font-size:16px">${sc.txt}</b> · ${new Date(t.end).toLocaleDateString('ko-KR', { month: 'numeric', day: 'numeric' })}</div>` : ''}</div>
-            <a class="btn btn-p" href="#/기출/풀기/${r.id}">풀기</a>
+            ${locked(r) ? '<span class="btn btn-s muted" title="이 과목 수강생만 열 수 있어요">수강생 전용</span>' : `<a class="btn btn-p" href="#/기출/풀기/${r.id}">풀기</a>
             <button class="btn btn-s" data-open="${esc(r.q_file || '')}">문제지</button>
-            ${r.a_file ? `<button class="btn btn-s" data-open="${esc(r.a_file)}">해설</button>` : '<span class="btn btn-s muted" title="해설지가 없어요">해설 없음</span>'}</div>`; };
+            ${r.a_file ? `<button class="btn btn-s" data-open="${esc(r.a_file)}">해설</button>` : '<span class="btn btn-s muted" title="해설지가 없어요">해설 없음</span>'}`}</div>`; };
       let po = null; try { po = JSON.parse(sessionStorage.getItem('sc.pastTree')); } catch (e) {}
       const groups = [...new Set(list.map(r => r.year))].map((y, i) => { const l = list.filter(r => r.year === y), k = 'y' + y;
         return `<details class="ut" data-tk="${k}" ${(po && k in po ? po[k] : i === 0) ? 'open' : ''}><summary><span class="utar" aria-hidden="true">›</span><b>${y}년</b><span class="utn">${l.length}회</span></summary><div class="utl">${l.map(prow).join('')}</div></details>`; }).join('');

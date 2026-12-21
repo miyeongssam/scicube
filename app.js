@@ -713,6 +713,8 @@ document.addEventListener('click', e => {
 // ───── 태블릿 틀 · 풀기 엔진 · 오답노트 · 오늘의 10문항 (원장 11/03 — 결정 D-483 · D-484 · D-489) ─────
 // 과목 · 단원 사다리는 units.js(단원체계.csv 에서 뽑음). 문항의 열쇠 = 과목코드:소단원
 const UNITS = window.SC_UNITS || [], SUBJ = Object.fromEntries(UNITS.map(s => [s.code, s]));
+// 이용권 없는 과목은 「준비 중」 대신 「수강생 전용」(원장 12/21 · 서버 009) — 통합과학은 모두에게 열림
+const NOTYET = c => Array.isArray(window.scMySubj) && c !== 'IS1' && !window.scMySubj.includes(c) ? '수강생 전용' : '준비 중';
 const subsOf = s => s.majors.flatMap(m => m.mids.flatMap(d => d.subs));
 const keyOf = q => q['단원키'] || ('IS1:' + q['소단원']);
 const qsOfKeys = keys => { const k = new Set(keys); return Q.filter(q => k.has(keyOf(q))); };
@@ -1018,7 +1020,7 @@ function homeV(){
     <h2 class="exh2">수능 통합과학</h2>
     <div class="g6">${IS.majors.map((m, i) => { const st = majorStat(m); return `<a class="ucard ${st.n ? '' : 'off'}" href="#/과목/IS1/단원/${i}"><b>${esc(m.name.split(' ')[0])}</b><span>${esc(m.name.split(' ').slice(1).join(' '))}</span><small>${st.n ? `${st.n}문항 · 정답률 ${st.rate}` : '준비 중'}</small></a>`; }).join('')}</div>
     <h2 class="exh2">과목별</h2>
-    <div class="cards3">${groups.map(([g, codes]) => `<div class="card"><b>${g}</b><div class="sub">${codes.map(c => { const n = qsOfKeys(subsOf(SUBJ[c]).map(s => s.key)).length; return `<a href="#/과목/${c}">${esc(SUBJ[c].name)}</a>${n ? '' : ' <span class="muted">준비 중</span>'}`; }).join(' · ')}</div></div>`).join('')}</div>`;
+    <div class="cards3">${groups.map(([g, codes]) => `<div class="card"><b>${g}</b><div class="sub">${codes.map(c => { const n = qsOfKeys(subsOf(SUBJ[c]).map(s => s.key)).length; return `<a href="#/과목/${c}">${esc(SUBJ[c].name)}</a>${n ? '' : ' <span class="muted">' + NOTYET(c) + '</span>'}`; }).join(' · ')}</div></div>`).join('')}</div>`;
   let instHide = false; try { instHide = localStorage.getItem('sc.instHide') === '1'; } catch(e){}
   if (!instHide && window.InstallGuide && !(matchMedia('(display-mode: standalone)').matches || navigator.standalone)){
     view.insertAdjacentHTML('beforeend', '<div class="instline">📲 사이큐브를 앱으로 깔면 더 빨라요 · <a href="javascript:void 0" id="hmInst">설치 방법</a><button class="ic" id="hmInstX" aria-label="닫기">✕</button></div>');
@@ -1110,9 +1112,9 @@ function unitPick(S0, head, arg){
   const got = pickIds({keys, kind: st.kind, n: st.n});
   let no = 0;
   view.innerHTML = head + `<div class="col3">
-    <div class="c1">${S0.majors.map((m, i) => { const sm = stat(m.mids.flatMap(d => d.subs.map(s => s.key))); return `<a href="javascript:void 0" data-m="${i}" class="mrow ${i === st.m ? 'on' : ''} ${sm.n ? '' : 'muted'}">${esc(m.name)}<small>${sm.n ? `총 ${sm.n} · 푼 ${sm.done}` : '준비 중'}</small></a>`; }).join('')}</div>
+    <div class="c1">${S0.majors.map((m, i) => { const sm = stat(m.mids.flatMap(d => d.subs.map(s => s.key))); return `<a href="javascript:void 0" data-m="${i}" class="mrow ${i === st.m ? 'on' : ''} ${sm.n ? '' : 'muted'}">${esc(m.name)}<small>${sm.n ? `총 ${sm.n} · 푼 ${sm.done}` : NOTYET(S0.code)}</small></a>`; }).join('')}</div>
     <div class="c2"><div class="sub" style="display:flex;justify-content:space-between"><span>소단원</span><a href="javascript:void 0" id="upAll">전체 선택</a></div>
-      ${M.mids.map(d => `<div class="mid">${esc(d.name)}</div>` + d.subs.map(s => { no++; const sm = stat([s.key]); return `<label class="srow2 ${sm.n ? '' : 'muted'}"><input type="checkbox" data-k="${esc(s.key)}" ${keys.includes(s.key) ? 'checked' : ''} ${sm.n ? '' : 'disabled'}><span class="sn2">${no}</span><span class="st2">${esc(s.name)}</span><small>${sm.n ? `총 ${sm.n} · 푼 ${sm.done} · 오답 ${sm.bad}` : '준비 중'}</small></label>`; }).join('')).join('')}</div>
+      ${M.mids.map(d => `<div class="mid">${esc(d.name)}</div>` + d.subs.map(s => { no++; const sm = stat([s.key]); return `<label class="srow2 ${sm.n ? '' : 'muted'}"><input type="checkbox" data-k="${esc(s.key)}" ${keys.includes(s.key) ? 'checked' : ''} ${sm.n ? '' : 'disabled'}><span class="sn2">${no}</span><span class="st2">${esc(s.name)}</span><small>${sm.n ? `총 ${sm.n} · 푼 ${sm.done} · 오답 ${sm.bad}` : NOTYET(S0.code)}</small></label>`; }).join('')).join('')}</div>
     <div class="c3"><div class="sub">어떤 문항</div>
       ${counts.map(([k, c]) => `<label class="opt"><input type="radio" name="kind" value="${k}" ${k === st.kind ? 'checked' : ''}> ${k} <small>${keys.length ? c : ''}</small></label>`).join('')}
       <div class="sub" style="margin-top:12px">문항 수</div><span class="exseg">${['10', '20', '25', '30', '전부'].map(x => `<a href="javascript:void 0" data-n="${x}" class="${x === st.n ? 'on' : ''}">${x}</a>`).join('')}</span>

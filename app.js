@@ -3,8 +3,10 @@ const Q = SC['문항'], C = SC['개념'];
 const byId = Object.fromEntries(Q.map(q => [q.id, q]));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // 선지 글: 카드의 분수 {{위 | 아래}}를 문제 글과 같은 분수 꼴로 그린다(선지는 글자 그대로라 「{{1 | 3}}」이 보이던 것 — 원장 2026-11-28 원본 대조)
-const chHTML = s => esc(s).replace(/\{\{\s*(.+?)\s*\|\s*(.+?)\s*\}\}/g, '<span class="fr"><span class="nu">$1</span><span>$2</span></span>')
+const chTXT = s => esc(s).replace(/\{\{\s*(.+?)\s*\|\s*(.+?)\s*\}\}/g, '<span class="fr"><span class="nu">$1</span><span>$2</span></span>')
   .replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>').replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>');   // 첨자 H_{2}O · A^{−}도 문제 글처럼(2026-12-21 · 선지에 「^{−}」 글자가 그대로 보이던 것)
+// 선지 그림(문제은행 새 꼴 「① ![설명](그림)」 → 서버에서 <img src="img/…" alt="…">) — 그림 태그는 그대로, 나머지 글만 바꾼다(2026-12-21)
+const chHTML = s => String(s || '').split(/(<img src="[^"<>]*" alt="[^"<>]*">)/).map((p, i) => i % 2 ? p.replace('<img ', '<img class="chimg" ') : chTXT(p)).join('');
 window.chHTML = chHTML;
 // 표 꼴 선지(원장 11/28 E1 목업 OK): 문제 글 끝 숨은 <div class="chead">(가)|(나)|(다)</div>가 있으면 선지 「ㄱ | ㄴ | ㄷ」을 칸 맞춰 그리고 위에 머리 줄 하나
 const chHead = stem => { const m = /<div class="chead">(.*?)<\/div>/.exec(stem || ''); return m ? m[1].split('|') : null; };

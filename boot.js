@@ -81,7 +81,7 @@ async function loadData() {
     fetchAll('question_concepts', 'question_id,concept,role,label'), fetchAll('concept_links', 'concept,label,target')]);
   const live = qs.filter(q => q.status === 'live');
   // 그림: 비공개 저장소 → 잠깐 쓰는 주소로 바꾼다
-  const htmls = live.flatMap(q => [q.stem_html, q.explain_html, q.bogi_html, q.more_html]).concat(cs.flatMap(c => c.sections.map(s => s.html)));
+  const htmls = live.flatMap(q => [q.stem_html, q.explain_html, q.bogi_html, q.more_html, ...(q.choices || [])]).concat(cs.flatMap(c => c.sections.map(s => s.html)));
   const keys = [...new Set(htmls.flatMap(h => [...h.matchAll(/src="img\/([^"]+)"/g)].map(m => m[1])))];
   // 임시 주소(24시간)는 기기에 적어 두고 다시 쓴다 — 앱을 열 때마다 주소가 바뀌면 같은 그림도 다시 받기 때문(2026-11-20)
   const UK = 'sc.imgurl', now = Date.now();
@@ -112,7 +112,7 @@ async function loadData() {
     const rows = (byQ[q.id] || []).sort((a, b) => (a.role === 'related') - (b.role === 'related'));
     return {
       id: q.id, '순서': q.sort_order, '출처': q.source_label, '자료유형': q.item_type || '', '소단원': q.unit, '단원키': q.unit_key || (q.subject_code + ':' + q.unit), '배점': q.points == null ? '' : String(q.points), '정답': q.answer,
-      '문제': fix(q.stem_html), '선지': q.choices, '해설': fix(q.explain_html), '보기해설': fix(q.bogi_html), '더': fix(q.more_html),
+      '문제': fix(q.stem_html), '선지': (q.choices || []).map(c => fix(String(c || ''))), '해설': fix(q.explain_html), '보기해설': fix(q.bogi_html), '더': fix(q.more_html),
       '관련': rows.map(r => ({ '말': r.label || r.concept, '카드': r.concept })), '참고': q.refs,
       '메타': { '학년': q.grade || '', '시험종류': q.exam_type || '', '출제기관': q.agency || '', '연도': q.year == null ? '' : String(q.year), '월': q.month == null ? '' : String(q.month), '원과목': q.orig_subject || '', '교육과정': q.curriculum || '' },
       '핵심': rows.filter(r => r.role !== 'related').map(r => r.concept)
@@ -197,7 +197,7 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=61';
+  s.src = 'app.js?v=62';
   window.scIsAdmin = isAdmin;
   document.body.appendChild(s);
   const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');

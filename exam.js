@@ -185,7 +185,7 @@
     if (x.result !== 'ok') { v().innerHTML = '<p>이 시험은 지금 열려 있지 않습니다.</p>'; return; }
     if (x.submitted) { location.replace(`#/시험/${id}/답안지`); return; }
     if (retry) history.replaceState(null, '', `#/시험/${id}`);
-    const fix = await signed(x.items.map(q => q.stem));
+    const fix = await signed(x.items.flatMap(q => [q.stem, ...(q.choices || [])]));
     // 시험 그림을 처음에 모두 받아 두고, 첫 문항 그림은 오기를 잠깐(최대 1.5초) 기다린다(2026-11-20)
     if (window.scImg) { x.items.forEach(q => window.scImg.warm(fix(q.stem))); await window.scImg.ready(fix((x.items[startAt || 0] || x.items[0]).stem)); }
     const akey = key(id, x.try), skey = akey + '.s';
@@ -247,7 +247,7 @@
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
       P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
-          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(c, window.chHead(q.stem)) : (window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
+          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
           ${last ? '<button class="btn btn-p" id="exGo2">제출하기</button>' : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
@@ -397,7 +397,7 @@
     if (cache && cache.id === id && cache.t === t) return cache;
     const { data: r, error } = await sb.rpc('exam_review', { p_set: id, p_try: t });
     if (error || r.result === 'not_submitted') return { bad: true };
-    const fix = r.result === 'closed' ? null : await signed(r.items.flatMap(q => [q.stem, q.explain, q.bogi, q.more]));
+    const fix = r.result === 'closed' ? null : await signed(r.items.flatMap(q => [q.stem, q.explain, q.bogi, q.more, ...(q.choices || [])]));
     cache = { id, t, r, fix };
     return cache;
   }
@@ -453,7 +453,7 @@
         <a href="javascript:void 0" id="exAllQ" class="${W ? '' : 'on'}">전체 문항</a><a href="javascript:void 0" id="exBadQ" class="${W ? 'on' : ''}">틀린 문항만</a></span></div>
       ${U.qheadHTML(q.id, q.no + '번', q.source, q.points)}
       <div class="stem x">${fix(q.stem)}</div>
-      <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(t, window.chHead(q.stem)) : (window.chHTML || e)(t)}</span></div>`).join('')}</div>
+      <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix ? fix(t) : t, window.chHead(q.stem)) : (window.chHTML || e)(fix ? fix(t) : t)}</span></div>`).join('')}</div>
       <div class="after">
         ${U.resultHTML(q.ok, q.picked ? '' : ' <span class="sub">답을 쓰지 않았습니다</span>')}
         <div class="why" id="exWhy"></div>

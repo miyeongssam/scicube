@@ -13,8 +13,6 @@ const chHeadHTML = (head, ox) => head ? `<div class="chh" aria-hidden="true">${o
 window.chHead = chHead; window.chRow = chRow; window.chHeadHTML = chHeadHTML;
 const view = document.getElementById('view'), panel = document.getElementById('panel');
 
-// 선지 글이 모두 빈 문항(선지 ①~⑤가 그림 · 그래프 · 표 그림이라 발문 끝 그림에 들어 있음) → 번호 단추 한 줄(교재 체험 .pick 꼴 · 2026-12-21 원장 「선지 그래프 문항 이상함」)
-window.pickCls = a => (a && a.length && a.every(c => !String(c || '').trim())) ? ' pick' : '';
 // 푼 결과는 기기에 먼저 남기고 서버로 보낸다(sync.js)
 function loadSet(k){ try { return new Set(JSON.parse(localStorage.getItem(k) || '[]')); } catch(e){ return new Set(); } }
 function saveSet(k, s){ try { localStorage.setItem(k, JSON.stringify([...s])); } catch(e){} window.scSync.set(k, s); }
@@ -234,7 +232,7 @@ function problem(id){
         <a class="ic" ${next ? `href="#/문항/${next.id}"` : 'style="color:var(--line)"'}>›</a></div></div>`}
     ${qheadHTML(id, q['출처'], '', q['배점'])}
     <div class="stem x">${q['문제']}</div>
-    <div class="choices${pickCls(q['선지'])}">${chHeadHTML(chHead(q['문제']), true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span></div>`).join('')}</div>
+    <div class="choices">${chHeadHTML(chHead(q['문제']), true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span></div>`).join('')}</div>
     <div class="qfoot">${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문항</a>` : '<span></span>'}<span class="sp"></span><span class="qchk" id="check"></span>
       ${one ? '' : next ? `<a class="btn btn-p" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">${S.review ? '답안지로' : '채점하기'}</a>` : ''}</div>
     <div class="after">

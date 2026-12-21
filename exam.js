@@ -247,7 +247,7 @@
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
       P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
-          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(c, window.chHead(q.stem)) : (window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
+          <div class="choices${window.pickCls ? window.pickCls(q.choices) : ''}">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(c, window.chHead(q.stem)) : (window.chHTML || e)(c)}</span></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
           ${last ? '<button class="btn btn-p" id="exGo2">제출하기</button>' : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
@@ -453,7 +453,7 @@
         <a href="javascript:void 0" id="exAllQ" class="${W ? '' : 'on'}">전체 문항</a><a href="javascript:void 0" id="exBadQ" class="${W ? 'on' : ''}">틀린 문항만</a></span></div>
       ${U.qheadHTML(q.id, q.no + '번', q.source, q.points)}
       <div class="stem x">${fix(q.stem)}</div>
-      <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(t, window.chHead(q.stem)) : (window.chHTML || e)(t)}</span></div>`).join('')}</div>
+      <div class="choices${window.pickCls ? window.pickCls(q.choices) : ''}">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(t, window.chHead(q.stem)) : (window.chHTML || e)(t)}</span></div>`).join('')}</div>
       <div class="after">
         ${U.resultHTML(q.ok, q.picked ? '' : ' <span class="sub">답을 쓰지 않았습니다</span>')}
         <div class="why" id="exWhy"></div>

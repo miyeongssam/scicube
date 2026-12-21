@@ -247,15 +247,16 @@
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
       P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
-          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span></div>`).join('')}</div></div>
+          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false, true) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div></div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
           ${last ? '<button class="btn btn-p" id="exGo2">제출하기</button>' : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
-      P.querySelectorAll('.ch').forEach(c => window.scUI && window.scUI.longPress(c, () => {   // 길게 누르면 줄 긋기 · 다시 길게 누르면 풀기
-        const k = +c.dataset.k, l = new Set(strike[q.id] || []); l.has(k) ? l.delete(k) : l.add(k); strike[q.id] = [...l]; putJ(xkey, strike);
-        c.classList.toggle('struck', l.has(k));
-      }));
-      P.querySelectorAll('.ch').forEach(c => c.onclick = () => {
+      const strikeT = c => { const k = +c.dataset.k, l = new Set(strike[q.id] || []); l.has(k) ? l.delete(k) : l.add(k); strike[q.id] = [...l]; putJ(xkey, strike);
+        c.classList.toggle('struck', l.has(k)); };
+      // 선지 지우기(원장 12/21 시안 가 · D-962): 오른쪽 끝 ✕ 한 번 누르면 줄 · 다시 누르면 풀림, PC 오른쪽 클릭 · 길게 누르기도 같음
+      P.querySelectorAll('.ch').forEach(c => { window.scUI && window.scUI.longPress(c, () => strikeT(c)); c.addEventListener('contextmenu', ev => { ev.preventDefault(); if (ev.pointerType !== 'touch' && !c.dataset.lp) strikeT(c); }); });
+      P.querySelectorAll('.ch').forEach(c => c.onclick = ev => {
+        if (ev.target.closest('.chx')){ strikeT(c); return; }
         if (window.scUI && window.scUI.lpEat(c)) return;
         const k = +c.dataset.k;
         if (ans[q.id] === k) delete ans[q.id]; else ans[q.id] = k;

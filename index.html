@@ -547,6 +547,11 @@ body.done .after{display:block}
 /* 원장 11/10: 선지 줄 긋기(길게 누르기) · 틀린 까닭 · 다시 볼 때 · 분수 · 근호 · 첨자 */
 .ch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ch.struck .txt{text-decoration:line-through;color:var(--sub)}
+/* 선지 지우기 ✕(원장 12/21 시안 가 · D-962): 오른쪽 끝 흐린 ✕ — 누르면 줄, 지운 선지는 빨간 ✕ */
+.chx{flex:none;width:32px;height:32px;margin-left:auto;border:1px solid transparent;border-radius:8px;background:none;color:var(--line-strong);font-size:15px;display:grid;place-items:center;cursor:pointer}
+.chx:hover{color:var(--sub);border-color:var(--line)}
+.ch.struck .chx{color:#d93a3a;border-color:#f3c4c4;background:#fff5f5}
+.ch.struck .num{color:var(--sub);border-color:var(--line)}
 .why{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-weight:400}
 .why .sub{margin-right:2px}
 .chip.on:hover{color:#fff}
@@ -570,10 +575,10 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=2"></script>
 <script src="sync.js?v=7"></script>
-<script src="exam.js?v=34"></script>
+<script src="exam.js?v=35"></script>
 <script src="past.js?v=9"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=70"></script>
+<script src="boot.js?v=71"></script>
 
 </body>
 </html>

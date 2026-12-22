@@ -209,7 +209,7 @@ function problem(id){
   const q = byId[id]; if (!q){ homeV(); return notice('찾는 문항이 없어 홈으로 왔습니다.'); }
   // 풀기 묶음(단원별 · 오답노트 · 오늘의 문항) 안의 문항이면 그 차례로 넘긴다. 묶음 밖이면 같은 소단원 안에서만(검토 L7)
   const S = sess(), inS = !!(S && S.ids.includes(id)), L = inS ? S.ids.map(x => byId[x]).filter(Boolean) : Q.filter(x => keyOf(x) === keyOf(q));
-  if (inS && !S.review && !S.one && !S.tutor){ location.replace('#/시험지/' + S.ids.indexOf(id)); return; }
+  if (inS && !S.review && !S.one){ location.replace('#/시험지/' + S.ids.indexOf(id)); return; }
   const one = inS && S.one, nx1 = one ? (S.next || []).find(x => byId[x]) : null;   // 오답 노트 한 문제(시안 ⑯)
   const i = L.indexOf(q), prev = L[i - 1], next = L[i + 1];
   const subj = keyOf(q).split(':')[0];   // 「단원 목록」은 그 문항의 과목으로(검토 L8)
@@ -793,14 +793,13 @@ function sess(){ try { return JSON.parse(localStorage.getItem(SKEY2)); } catch(e
 function saveSess(s){ try { s ? localStorage.setItem(SKEY2, JSON.stringify(s)) : localStorage.removeItem(SKEY2); if (s) sessionStorage.removeItem('sc.doneSess'); } catch(e){} }
 function startSess(title, ids, timer, keep, tid, root, tutor){   // root = 처음 푼 테스트 id — 다시 풀면 이력에서 그 줄 아래에 붙는다(원장 11/30)
   if (!ids.length) return alert('고른 조건에 맞는 문항이 없습니다.');
-  // tutor = 한 문제씩 정답 확인(원장 12/21 · D-962): 문항 화면으로 풀고 「정답 확인」 → 해설. 이어 풀기 · 다시 풀기는 처음 고른 방식을 따름
-  if (tutor == null) tutor = !!(loadTests().find(x => x.id === (tid || root)) || {}).tutor;
+  // tutor = 풀이 방식(D-962 → D-965): 고르는 칸에서 온 값은 기기에 남겨 모든 묶음이 같이 쓴다. 풀이는 어디서나 시험지 화면 하나 — 위 줄 스위치로도 바꿈
+  if (tutor != null) try { localStorage.setItem('sc.mode', tutor ? '한문제' : '시험지'); } catch(e){}
   const S0 = sess(); tid = tid || (keep && S0 && S0.title === title && S0.tid) || newTid();
-  putTest(Object.assign({id: tid, title, ids, kind: testKind(title), status: '진행'}, root && root !== tid ? {root} : {}, tutor ? {tutor: true} : {}));
+  putTest(Object.assign({id: tid, title, ids, kind: testKind(title), status: '진행'}, root && root !== tid ? {root} : {}));
   if (!keep){ ids.forEach(id => { if (loadRes()[id]) clearRes(id); }); const p = loadPick(); ids.forEach(id => delete p[id]); try { localStorage.setItem('sc.pick', JSON.stringify(p)); } catch(e){} }   // K3: 옛 「고른 답」도 지움
   const sw = keep ? ((S0 && S0.tid === tid && S0.sw) || (loadTests().find(x => x.id === tid) || {}).sw || null) : (timer ? {sec: 0, on: true} : null);
-  saveSess(Object.assign({title, ids, tid, t0: Date.now(), mins: 0, paused: 0, pAt: null, day: today(), sw}, tutor ? {tutor: true} : {}));
-  if (tutor){ const r = loadRes(); location.hash = '#/문항/' + (ids.find(id => !r[id]) || ids[0]); return; }
+  saveSess(Object.assign({title, ids, tid, t0: Date.now(), mins: 0, paused: 0, pAt: null, day: today(), sw}));
   location.hash = '#/시험지';
 }
 // 오답 노트 「문제 하나」(시안 ⑯): 묶음(sess)은 쓰되 one 표시 — 시험지(putTest)를 만들지 않고 고른 답을 비운 채 시작
@@ -853,7 +852,6 @@ function wireSess(S){
 // 시험지 하나(원장 12/08): 내가 만든 · 보관함 · 오답 노트 묶음 · 오늘의 10문항도 학원 시험과 같은 화면 · 같은 코드(exam.js scRun)
 function runSess(at){
   const S = sess(); if (!S || S.review || S.one){ location.replace(window.scFrom('#/내시험지').h); return; }
-  if (S.tutor){ const r = loadRes(); location.replace('#/문항/' + (S.ids.find(id => !r[id]) || S.ids[0])); return; }   // 한 문제씩 묶음은 문항 화면으로
   document.body.classList.remove('done'); { const F = window.scFrom('#/내시험지'); crumbSet(F.t, F.h); }
   const ids = S.ids.filter(id => byId[id]), res = loadRes(), pk = loadPick(), ans = {};
   ids.forEach(id => { const v = (res[id] || pk[id] || {}).sel; if (v) ans[id] = v; });
@@ -869,7 +867,17 @@ function runSess(at){
     pause: {stop: async () => true,
       exit: () => { keepSw(); sesBack(); },
       resume: i => runSess(i)},
-    submit: async () => { keepSw(); sessEnd('', true); return true; } });
+    submit: async () => { keepSw(); sessEnd('', true); return true; },
+    // 한 문제씩 정답 확인(D-965) — 문항 화면 「정답 확인」과 같은 기록(saveRes · logAttempt) · 같은 해설 묶음(solHTML)
+    tutor: {on: (localStorage.getItem('sc.mode') || '한문제') === '한문제',
+      set: on => { try { localStorage.setItem('sc.mode', on ? '한문제' : '시험지'); } catch(e){} },
+      res: id => loadRes()[id] || null,
+      right: id => byId[id]['정답'],
+      check: (id, sel, secs, bogi) => { const q = byId[id], ok = sel === q['정답'];
+        saveRes(id, {sel, ok, out: {}, bogi, outCorrect: false, secs});
+        logAttempt({문항: id, 고른답: sel, 정답: q['정답'], 맞음: ok, 초: secs, 보기표시: bogi, 선지표시: {}, 지운정답: false}); },
+      sol: id => { const q = byId[id]; return solHTML({explain: q['해설'], bogi: q['보기해설'], more: q['더'], rel: relHTML(id)}); },
+      after: el => wireJump(el)} });
 }
 // 확인 창(두 줄 + 단추 둘) — 바깥을 누르거나 주소가 바뀌면 첫 단추(돌아가기)
 function askBox(line, q, btns, safe){
@@ -1473,7 +1481,7 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Enter' && /^(BUTTON|A)$/.test(t.tagName || '')) return;   // 단추에 커서가 있으면 그 단추가 눌림
   if (document.getElementById('exO')){   // 시험 푸는 중: ← → 는 exam.js, 1~5 · Enter 는 여기서
     if (/^[1-5]$/.test(ev.key)){ const c = document.querySelector(`#exP .ch[data-k="${ev.key}"]`); if (c){ c.click(); ev.preventDefault(); } }
-    else if (ev.key === 'Enter'){ const n = document.getElementById('exNext'); if (n){ n.click(); ev.preventDefault(); } }
+    else if (ev.key === 'Enter'){ const c = document.getElementById('exChkB'); if (c && !c.disabled){ c.click(); ev.preventDefault(); return; } const n = document.getElementById('exNext'); if (n){ n.click(); ev.preventDefault(); } }
     return;
   }
   const done = document.body.classList.contains('done');

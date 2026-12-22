@@ -16,6 +16,15 @@
 .exomr a{min-width:32px;height:32px;padding:0 4px;border:1px solid var(--line-strong);border-radius:6px;display:grid;place-items:center;font-size:13px}
 .exomr a.on{background:var(--primary);border-color:var(--primary);color:#fff}
 .exomr a.cur{outline:2px solid var(--primary);outline-offset:1px}
+.exomr a.ok{background:rgba(47,107,255,.12);border-color:var(--primary);color:var(--primary);font-weight:700}
+.exomr a.no{background:rgba(229,72,77,.1);border-color:var(--danger);color:var(--danger);font-weight:700}
+.exmode{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:4px 12px 4px 5px;font:inherit;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer}
+.exmode i{width:34px;height:20px;border-radius:999px;background:var(--line-strong);position:relative;flex:none}
+.exmode i:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.exmode.on{border-color:var(--primary);color:var(--primary);background:rgba(47,107,255,.06)}.exmode.on i{background:var(--primary)}.exmode.on i:after{left:16px}
+.exq .ch.correct{border-color:var(--primary);color:var(--primary)}.exq .ch.correct .num{background:var(--primary);border-color:var(--primary);color:#fff}
+.exq .ch.mywrong{border-color:var(--danger);color:var(--danger);background:rgba(229,72,77,.06)}.exq .ch.mywrong .num{background:var(--danger);border-color:var(--danger);color:#fff}
+.excheck{display:flex;justify-content:center;margin:16px 0 0}.excheck:empty{display:none}
 .exq{padding:20px 0 8px}
 .exno{font-size:22px;font-weight:700;margin-bottom:8px}
 .exq .ch{cursor:pointer}
@@ -227,30 +236,35 @@
     const akey = c.akey, skey = akey + '.s', xkey = akey + '.x', strike = getJ(xkey), bkey = akey + '.b', bmark = getJ(bkey);
     const startAt = c.startAt;
     let cur = 0;
+    // 한 문제씩 정답 확인(원장 12/21 「어디서 풀든 같게」 · D-965): 내 묶음(오늘의 10문항 · 단원별 · 오답 노트 · 내 시험지)만 c.tutor가 온다
+    // c.tutor = {on, set(on), res(id)→{sel,ok}|null, right(id), check(id, sel, secs, bogi), sol(id)→html, after(el)} · 학원 시험 · 숙제에는 없음(정답이 제출 뒤에만 옴 D-457)
+    const TU = c.tutor; let tOn = !!(TU && TU.on), tShow = Date.now();
+    const goWord = () => TU && tOn ? '결과 보기' : '제출하기';
     v().innerHTML = `<h1>${e(x.name)}${c.sub ? ` <span class="exnote">${c.sub}</span>` : ''}</h1>
-      <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>
+      <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>${TU ? `<button class="exmode ${tOn ? 'on' : ''}" id="exMode" title="켜면 고른 뒤 「정답 확인」으로 바로 채점 · 해설"><i></i>한 문제씩 정답 확인</button>` : ''}
         <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
           <span class="exnav"><button class="btn btn-s" id="exTP">‹ 이전</button><span class="exnote" id="exTN"></span><button class="btn btn-s" id="exTX">다음 ›</button>
-            ${c.pause ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">제출하기</button></span></div></div>
+            ${c.pause ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">${goWord()}</button></span></div></div>
       <div id="exP"></div>`;
     const P = document.getElementById('exP');
     const paintBar = () => {
       let n = 0;
-      x.items.forEach((q, i) => { const o = document.querySelector(`#exO [data-i="${i}"]`); if (ans[q.id]) n++; o.className = (ans[q.id] ? 'on' : '') + (i === cur ? ' cur' : ''); });
+      x.items.forEach((q, i) => { const o = document.querySelector(`#exO [data-i="${i}"]`); if (ans[q.id]) n++; const r = TU && TU.res(q.id); o.className = (r ? (r.ok ? 'ok' : 'no') : ans[q.id] ? 'on' : '') + (i === cur ? ' cur' : ''); });
       document.getElementById('exC').textContent = `답한 문항 ${n} / ${x.items.length}`;
       return n;
     };
     const show = i => {
       cur = Math.max(0, Math.min(x.items.length - 1, i));
       const q = x.items[cur], last = cur === x.items.length - 1;
-      const U = window.scUI;
+      const U = window.scUI, R = TU && TU.res(q.id), right = R ? TU.right(q.id) : 0;
+      tShow = Date.now();
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
       P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
-          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false, true) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div></div>
+          <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false, true) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''} ${R && k + 1 === right ? 'correct' : ''} ${R && !R.ok && k + 1 === R.sel ? 'mywrong' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>${TU ? '<div class="excheck" id="exChk"></div><div id="exSol"></div>' : ''}</div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
-          ${last ? '<button class="btn btn-p" id="exGo2">제출하기</button>' : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
+          ${last ? `<button class="btn btn-p" id="exGo2">${goWord()}</button>` : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
       const strikeT = c => { const k = +c.dataset.k, l = new Set(strike[q.id] || []); l.has(k) ? l.delete(k) : l.add(k); strike[q.id] = [...l]; putJ(xkey, strike);
         c.classList.toggle('struck', l.has(k)); };
       // 선지 지우기(원장 12/21 시안 가 · D-962): 오른쪽 끝 ✕ 한 번 누르면 줄 · 다시 누르면 풀림, PC 오른쪽 클릭 · 길게 누르기도 같음
@@ -258,12 +272,29 @@
       P.querySelectorAll('.ch').forEach(c => c.onclick = ev => {
         if (ev.target.closest('.chx')){ strikeT(c); return; }
         if (window.scUI && window.scUI.lpEat(c)) return;
+        if (TU && TU.res(q.id)) return;   // 정답을 확인한 문항은 답을 바꾸지 않음
         const k = +c.dataset.k;
         if (ans[q.id] === k) delete ans[q.id]; else ans[q.id] = k;
         cfg.saveAns(ans);
         P.querySelectorAll('.ch').forEach(d => d.classList.toggle('sel', ans[q.id] === +d.dataset.k));
-        paintBar(); sheetSync();
+        paintBar(); sheetSync(); paintT();
       });
+      // 정답 확인 칸: 확인한 문항 = 정답입니다/오답입니다 + 해설 · 켜져 있고 안 확인한 문항 = [정답 확인] · 꺼져 있으면 비움
+      function paintT() {
+        if (!TU) return;
+        const chk = document.getElementById('exChk'), sol = document.getElementById('exSol'), r = TU.res(q.id);
+        if (r) {
+          chk.innerHTML = '';
+          sol.innerHTML = `<div class="result ${r.ok ? 'ok' : 'bad'}">${r.ok ? '정답입니다.' : '오답입니다.'}</div>${TU.sol(q.id)}`;
+          TU.after(sol); if (window.scImg) window.scImg.size(sol);
+        } else if (tOn) {
+          sol.innerHTML = '';
+          chk.innerHTML = `<button class="btn btn-p" id="exChkB" ${ans[q.id] ? '' : 'disabled'}>정답 확인</button>`;
+          document.getElementById('exChkB').onclick = () => { if (!ans[q.id]) return;
+            TU.check(q.id, ans[q.id], Math.round((Date.now() - tShow) / 1000), bmark[q.id] || {}); show(cur); };
+        } else { chk.innerHTML = ''; sol.innerHTML = ''; }
+      }
+      paintT();
       // 보기 ㄱ·ㄴ·ㄷ 앞 ○✕ 단추 — 줄 아무 데나 누르면 처음 ○, 그다음 ○ ↔ ✕ (app.js 단원별 풀기와 같음)
       const bm = bmark[q.id] = bmark[q.id] || {};
       P.querySelectorAll('.bogi > div:not(.bt)').forEach(d => {
@@ -281,6 +312,7 @@
       if (pv) pv.onclick = () => show(cur - 1);
       if (nx) nx.onclick = () => show(cur + 1);
       if (g2) g2.onclick = ask;
+      document.getElementById('exGo').textContent = goWord();
       // 위쪽 줄 ‹ 이전 · n / N · 다음 › (원장 11/03 — 스크롤하지 않고 넘기기)
       document.getElementById('exTN').textContent = `${cur + 1} / ${x.items.length}`;
       document.getElementById('exTP').disabled = !cur;
@@ -294,13 +326,14 @@
     function sheetOpen() {
       const U = window.scUI; if (!U) return;
       const n = x.items.filter(q => ans[q.id]).length;
-      U.panelOpen('답안지', `<div class="sheetgo st"><span class="sub">답한 문항 ${n} / ${x.items.length}</span><span style="flex:1"></span><button class="btn btn-p" id="exGo3">제출하기</button></div>
+      U.panelOpen('답안지', `<div class="sheetgo st"><span class="sub">답한 문항 ${n} / ${x.items.length}</span><span style="flex:1"></span><button class="btn btn-p" id="exGo3">${goWord()}</button></div>
         <div class="sheet pen4">${x.items.map((q, i) => `<div class="srow ${i === cur ? 'cur' : ''}" data-i="${i}">${U.penRow(q.no, ans[q.id] || 0, 0, false, false)}</div>`).join('')}</div>`);
       const pn = document.getElementById('panel');
       pn.querySelectorAll('.srow').forEach(row => {
         const i = +row.dataset.i, q = x.items[i];
         row.querySelector('.sn').onclick = () => show(i);
         row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
+          if (TU && TU.res(q.id)) return;
           if (ans[q.id] === k + 1) delete ans[q.id]; else ans[q.id] = k + 1;
           cfg.saveAns(ans); paintBar(); sheetOpen();
           if (i === cur) P.querySelectorAll('.ch').forEach(c => c.classList.toggle('sel', ans[q.id] === +c.dataset.k));
@@ -329,11 +362,11 @@
       const n = paintBar(), miss = x.items.map((q, i) => ({ q, i })).filter(o => !ans[o.q.id]);
       const m = document.createElement('div');
       m.className = 'exmask'; m.id = 'exM';
-      m.innerHTML = `<div class="exbox" role="dialog" aria-modal="true"><h3>제출할까요?</h3>
+      m.innerHTML = `<div class="exbox" role="dialog" aria-modal="true"><h3>${TU && tOn ? '결과를 볼까요?' : '제출할까요?'}</h3>
         <p>답한 문항 <b>${n} / ${x.items.length}</b></p>
         ${miss.length ? `<p class="left">안 푼 번호 ${miss.map(o => `<a href="javascript:void 0" data-i="${o.i}">${o.q.no}</a>`).join('')}</p>` : '<p>모든 문항에 답했습니다.</p>'}
-        <p class="exnote">제출하면 답을 고칠 수 없습니다. 한 번 더 확인해 보세요.</p><p class="exnote" id="exMW" style="color:var(--danger)"></p>
-        <div class="btns"><button class="btn btn-s" id="exMB">계속 풀기</button><button class="btn btn-p" id="exMS">제출하기</button></div></div>`;
+        <p class="exnote">${TU && tOn ? '정답을 확인하지 않은 문항은 지금 한꺼번에 채점합니다.' : '제출하면 답을 고칠 수 없습니다. 한 번 더 확인해 보세요.'}</p><p class="exnote" id="exMW" style="color:var(--danger)"></p>
+        <div class="btns"><button class="btn btn-s" id="exMB">계속 풀기</button><button class="btn btn-p" id="exMS">${goWord()}</button></div></div>`;
       document.body.appendChild(m);
       m.onclick = ev => { if (ev.target === m) closeAsk(); };
       document.getElementById('exMB').onclick = closeAsk;
@@ -341,6 +374,8 @@
       m.querySelectorAll('.left a').forEach(a => a.onclick = () => { closeAsk(); show(+a.dataset.i); });
     }
     document.getElementById('exGo').onclick = ask;
+    const mb = document.getElementById('exMode');
+    if (mb) mb.onclick = () => { tOn = !tOn; TU.set(tOn); mb.classList.toggle('on', tOn); show(cur); };
     const T = document.getElementById('exT'), mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     const sw = c.sw ? { sec: c.sw.sec || 0, on: !!c.sw.on } : null;
     const swSave = () => { if (sw && c.sw.save) c.sw.save(sw.sec, sw.on); };

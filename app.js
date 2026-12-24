@@ -3,7 +3,9 @@ const Q = SC['문항'], C = SC['개념'];
 const byId = Object.fromEntries(Q.map(q => [q.id, q]));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 // 선지 글: 카드의 분수 {{위 | 아래}}를 문제 글과 같은 분수 꼴로 그린다(선지는 글자 그대로라 「{{1 | 3}}」이 보이던 것 — 원장 2026-11-28 원본 대조)
-const chTXT = s => esc(s).replace(/\{\{\s*(.+?)\s*\|\s*(.+?)\s*\}\}/g, '<span class="fr"><span class="nu">$1</span><span>$2</span></span>')
+// 선지 분수(2026-12-24): 「{{√ 2h | g}}」(√ 띄움) = 분수 전체를 덮는 근호 · 「{{√3 | 2}}」(붙임) = 분자에만 √ — 문제 글(build_review.math)과 같은 꼴
+const RTSVG = '<span class="rs"><svg viewBox="0 0 12 40" preserveAspectRatio="none"><path d="M0.5 25 L3.5 22 L7 38.5 L11.6 0.6 L12 0.6" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></span>';
+const chTXT = s => esc(s).replace(/\{\{\s*(?:(√)\s+)?(.+?)\s*\|\s*(.+?)\s*\}\}/g, (m, r, a, b) => { const f = `<span class="fr"><span class="nu">${a}</span><span>${b}</span></span>`; return r ? `<span class="rt">${RTSVG}<span class="ri">${f}</span></span>` : f; })
   .replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>').replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>');   // 첨자 H_{2}O · A^{−}도 문제 글처럼(2026-12-21 · 선지에 「^{−}」 글자가 그대로 보이던 것)
 // 선지 그림(문제은행 새 꼴 「① ![설명](그림)」 → 서버에서 <img src="img/…" alt="…">) — 그림 태그는 그대로, 나머지 글만 바꾼다(2026-12-21)
 const chHTML = s => String(s || '').split(/(<img src="[^"<>]*" alt="[^"<>]*">)/).map((p, i) => i % 2 ? p.replace('<img ', '<img class="chimg" ') : chTXT(p)).join('');

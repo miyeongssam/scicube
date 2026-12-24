@@ -12,10 +12,11 @@ const layout = document.querySelector('.layout');
 //  → 그림이 11,000장을 넘으면 넘쳐서, 이제 화면에 나온 그림 · 앞뒤 문항 그림의 주소만 그때 받고 기기에 적지 않는다(받은 그림 자체는 sw.js가 담음).
 // 글 속 그림은 「빈 그림#그림이름」(ph)으로 두었다가, 화면에 들어오는 순간 아래 지킴이가 진짜 주소로 바꾼다 — 화면 코드(app.js · exam.js)는 그대로.
 // warm(html): 그 글 속 그림을 미리 받아 둔다. ready(html, ms): 그 그림이 다 오거나 ms가 지나면 끝.
+// turn({now, near, draw, alive, box}): 문항 넘기기 하나로(문항 · 시험지 · 답안지 다시 보기) — 다 온 그림이면 바로, 아니면 오는 대로(최대 1.5초) 글과 함께 그리고, 그린 뒤 이웃(다음 2 · 이전 1 — PhotoSwipe 기본값)을 미리 받는다(원장 12/25)
 // size(root): 크기를 아는 그림에 width · height를 적어 오기 전에도 자리를 잡는다.
 window.scImg = (() => {
   const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#', DAY = 24 * 3600;
-  const dim = {}, wait = {}, url = {}, ask = {};
+  const dim = {}, wait = {}, url = {}, ask = {}, got = {}, keep = [];
   try { localStorage.removeItem('sc.imgurl'); } catch (e) {}   // 옛 주소 묶음(약 4MB)을 비운다
   const ph = k => BLANK + encodeURIComponent(k);
   const isPh = s => String(s || '').startsWith(BLANK);
@@ -35,12 +36,13 @@ window.scImg = (() => {
   const known = k => url[k] && url[k].until > Date.now() ? url[k].u : '';
   const urlOf = k => known(k) ? Promise.resolve(known(k)) : ask[k] || (ask[k] = new Promise(res => { line.push({ k, res }); if (!timer) timer = setTimeout(flush, 10); }));
   const srcs = html => [...String(html || '').matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')).filter(Boolean);
-  const one = src => { const k = keyOf(src);
-    return wait[k] || (wait[k] = (isPh(src) ? urlOf(k) : Promise.resolve(src)).then(u => new Promise(res => {
-      if (!u) { delete wait[k]; return res(); }
+  const idOf = s => isPh(s) ? keyOf(s) : s;   // 시험 화면의 임시 주소는 열 때마다 달라 주소째로 센다(같은 그림이라도 주소가 다르면 다시 받음)
+  const one = src => { const k = keyOf(src), w = idOf(src);
+    return wait[w] || (wait[w] = (isPh(src) ? urlOf(k) : Promise.resolve(src)).then(u => new Promise(res => {
+      if (!u) { delete wait[w]; return res(); }
       const im = new Image(); im.decoding = 'async';
-      im.onload = () => { dim[k] = [im.naturalWidth, im.naturalHeight]; res(); };
-      im.onerror = () => { delete wait[k]; delete url[k]; res(); };
+      im.onload = () => { dim[k] = [im.naturalWidth, im.naturalHeight]; got[w] = 1; keep.push(im); if (keep.length > 24) keep.shift(); res(); };   // 최근 24장은 손에 쥐고 있어 바로 그려진다
+      im.onerror = () => { delete wait[w]; delete url[k]; res(); };
       im.src = u;
     }))); };
   const warm = html => srcs(html).forEach(one);
@@ -48,12 +50,19 @@ window.scImg = (() => {
   const size = root => (root || document).querySelectorAll('img').forEach(i => {
     const d = dim[keyOf(i.getAttribute('src'))]; if (d && !i.getAttribute('width')) { i.setAttribute('width', d[0]); i.setAttribute('height', d[1]); }
   });
+  const has = html => srcs(html).every(s => got[idOf(s)] && (!isPh(s) || known(keyOf(s))));
+  const turn = o => {
+    const go = () => { o.draw(); size(o.box()); (o.near ? o.near() : []).forEach(warm); };
+    if (has(o.now)) return go();
+    const sk = setTimeout(() => { if (o.alive()) o.box().innerHTML = '<div class="skel"></div>'; }, 120);
+    ready(o.now).then(() => { clearTimeout(sk); if (o.alive()) go(); });
+  };
   // 지킴이: 화면에 들어온 빈 그림을 진짜 주소로. 주소를 이미 알면 그 자리에서(화면에 그리기 전에) 바꾼다
   const fill = im => { const s = im.getAttribute('src'); if (!isPh(s)) return; const k = keyOf(s), u = known(k);
     if (u) im.src = u; else urlOf(k).then(v => { if (v && im.getAttribute('src') === s) im.src = v; }); };
   new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return;
     if (n.tagName === 'IMG') fill(n); else n.querySelectorAll('img').forEach(fill); }))).observe(document.documentElement, { childList: true, subtree: true });
-  return { warm, ready, size, ph };
+  return { warm, ready, size, ph, turn };
 })();
 
 function showGate(html) { layout.style.display = 'none'; gate.style.display = 'block'; gate.innerHTML = `<div class="gatebox"><div class="gatelogo">사이큐브</div>${html}</div>`; }
@@ -204,7 +213,7 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=70';
+  s.src = 'app.js?v=71';
   window.scIsAdmin = isAdmin;
   s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=1'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
   document.body.appendChild(s);

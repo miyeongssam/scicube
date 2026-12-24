@@ -237,13 +237,15 @@ function wireItem(id, sheet){
   wireJump(view);
 }
 
+let nearQ = [];   // 미리 받을 이웃 문항(다음 · 다다음 · 이전)
+const picHTML = q => q ? q['문제'] + q['선지'].join('') : '', solPicHTML = q => q ? [q['해설'], q['보기해설'], q['더']].join('') : '';
 function problem(id){
   const q = byId[id]; if (!q){ homeV(); return notice('찾는 문항이 없어 홈으로 왔습니다.'); }
   // 풀기 묶음(단원별 · 오답노트 · 오늘의 문항) 안의 문항이면 그 차례로 넘긴다. 묶음 밖이면 같은 소단원 안에서만(검토 L7)
   const S = sess(), inS = !!(S && S.ids.includes(id)), L = inS ? S.ids.map(x => byId[x]).filter(Boolean) : Q.filter(x => keyOf(x) === keyOf(q));
   if (inS && !S.review && !S.one){ location.replace('#/시험지/' + S.ids.indexOf(id)); return; }
   if (inS && S.one && !lockedIds().has(id)) return runOne(id);   // 오답 노트 한 문제도 시험지 화면 하나로(원장 12/24)
-  const i = L.indexOf(q), prev = L[i - 1], next = L[i + 1];
+  const i = L.indexOf(q), prev = L[i - 1], next = L[i + 1]; nearQ = [next, L[i + 2], prev];
   const subj = keyOf(q).split(':')[0];   // 「단원 목록」은 그 문항의 과목으로(검토 L8)
   // 받은 시험(아직 안 낸 것)에 든 문항은 시험을 낸 뒤에 연습으로 연다 — 정답이 미리 보이지 않게(검토 L1)
   if (lockedIds().has(id)){
@@ -935,7 +937,7 @@ function runOne(id){
   const S = sess(), q = byId[id], F = window.scFrom('#/오답노트'), rest = (S.next || []).filter(x => byId[x]);
   document.body.classList.remove('done'); crumbSet(F.t, F.h);
   const v = (loadRes()[id] || loadPick()[id] || {}).sel;
-  window.scRun({name: UNAME(keyOf(q)), items: [{id, no: 1, stem: q['문제'], choices: q['선지'], points: q['배점'], source: q['출처']}],
+  window.scRun({name: UNAME(keyOf(q)), items: [{id, no: 1, stem: q['문제'], choices: q['선지'], points: q['배점'], source: q['출처'], solPic: solPicHTML(q)}],
     ans: v ? {[id]: v} : {}, secs: {}, akey: 'sc.run.one', startAt: 0, saveAns: a => saveAnsOf([id], a), sw: {sec: 0, on: false}, pause: null,
     goWord: '오답 노트로', submit: async () => { saveSess(null); location.hash = F.h; return true; },
     tutor: Object.assign(tutorOf(true,
@@ -952,7 +954,7 @@ function runSess(at){
   const saveAns = a => saveAnsOf(ids, a);
   const keepSw = () => { const s2 = sess(); if (s2 && s2.tid && s2.sw) putTest({id: s2.tid, sw: s2.sw}); };
   if (at == null || isNaN(at)){ const f = ids.findIndex(id => !ans[id]); at = f < 0 ? 0 : f; }
-  window.scRun({ name: S.title, items: ids.map((id, i) => ({id, no: i + 1, stem: byId[id]['문제'], choices: byId[id]['선지'], points: byId[id]['배점'], source: byId[id]['출처']})),
+  window.scRun({ name: S.title, items: ids.map((id, i) => ({id, no: i + 1, stem: byId[id]['문제'], choices: byId[id]['선지'], points: byId[id]['배점'], source: byId[id]['출처'], solPic: solPicHTML(byId[id])})),
     ans, secs: {}, akey: 'sc.run.' + S.tid, startAt: at, saveAns,
     sw: {sec: (S.sw || {}).sec || 0, on: !!(S.sw || {}).on, save: (sec, on) => { const s2 = sess(); if (s2 && s2.tid === S.tid){ s2.sw = {sec, on}; saveSess(s2); } }},
     pause: {stop: async () => true,
@@ -1587,19 +1589,14 @@ document.addEventListener('click', e => {
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey) return;
   if (decodeURIComponent(location.hash).startsWith('#/문항/')){ e.preventDefault(); location.replace(a.getAttribute('href')); }
 });
-// 문항 = 한 장: 그 문항 그림이 오면(최대 1.5초) 글자와 함께 한 번에 그린다. 앞뒤 문항 · 해설 그림은 미리 받아 둔다(9장)
+// 문항 = 한 장: 그림과 글을 함께 그리고 이웃 문항 · 해설 그림을 미리 받는다(9장) — 하는 일은 boot.js scImg.turn 하나(시험지 · 답안지 다시 보기와 같음)
 function showProblem(id){
   const q = byId[id], h = location.hash, I = window.scImg;
   if (!q || !I) return problem(id);
-  let drawn = false;
-  const sk = setTimeout(() => { if (!drawn) view.innerHTML = '<div class="skel"></div>'; }, 120);
-  I.ready(q['문제'] + q['선지'].join('')).then(() => {
-    clearTimeout(sk); if (location.hash !== h) return; drawn = true;
-    try { problem(id); } catch (err) { view.innerHTML = `<h1>화면을 그리지 못했습니다</h1><pre style="white-space:pre-wrap;font-size:13px">${esc(String(err && (err.stack || err.message) || err))}</pre>`; return; }
-    I.size(view);
-    I.warm([q['해설'], q['보기해설'], q['더']].join(''));
-    view.querySelectorAll('a[href^="#/문항/"]').forEach(a => { const n = byId[decodeURIComponent(a.getAttribute('href')).slice('#/문항/'.length)]; if (n) I.warm(n['문제'] + n['선지'].join('')); });
-  });
+  nearQ = [];
+  I.turn({ now: picHTML(q), box: () => view, alive: () => location.hash === h, near: () => location.hash !== h ? [] : nearQ.map(picHTML).concat(solPicHTML(q)), draw: () => {
+    try { problem(id); } catch (err) { view.innerHTML = `<h1>화면을 그리지 못했습니다</h1><pre style="white-space:pre-wrap;font-size:13px">${esc(String(err && (err.stack || err.message) || err))}</pre>`; }
+  } });
 }
 let firstRoute = true;
 let lastHash = location.hash, lastKind = '', lastExam = false;
@@ -1685,4 +1682,4 @@ window.scUI = { panelUp, reopenPending, refreshPanel, penRow, closePanel, ICON, 
 })();
 window.addEventListener('hashchange', route);
 route();
-// 모든 문항 그림을 미리 받던 줄은 뺌(그림 90장 때 것 — 2026-12-24 8,800장) — 앞뒤 문항 그림만 미리 받는다(showProblem)
+// 모든 문항 그림을 미리 받던 줄은 뺌(그림 90장 때 것 — 2026-12-24 8,800장) — 이웃 문항 그림만 미리 받는다(scImg.turn)

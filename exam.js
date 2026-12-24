@@ -253,8 +253,25 @@
       document.getElementById('exC').textContent = `답한 문항 ${n} / ${x.items.length}`;
       return n;
     };
+    // 문항 넘기기: 번호 · 위 줄은 누른 즉시, 문제는 그림과 함께(boot.js scImg.turn — 이웃 그림은 미리 받아 둠 · 원장 12/25)
+    const pic = i => { const q = x.items[i]; return q ? fix(q.stem) + (q.choices || []).map(t => fix(t)).join('') : ''; };
+    let onNo = -1, turnNo = 0;   // onNo = 지금 그려져 있는 문항
     const show = i => {
       cur = Math.max(0, Math.min(x.items.length - 1, i));
+      const my = ++turnNo;
+      if (cur === onNo || !window.scImg) return draw();   // 같은 문항 다시 그리기(정답 확인)는 그 자리에서
+      onNo = -1; navNow(); paintBar();
+      window.scImg.turn({ now: pic(cur), box: () => P, alive: () => my === turnNo && P.isConnected, draw,
+        near: () => [pic(cur + 1), pic(cur + 2), pic(cur - 1), x.items[cur].solPic || ''] });
+    };
+    // 위쪽 줄 ‹ 이전 · n / N · 다음 › (원장 11/03 — 스크롤하지 않고 넘기기)
+    const navNow = () => {
+      document.getElementById('exTN').textContent = `${cur + 1} / ${x.items.length}`;
+      document.getElementById('exTP').disabled = !cur;
+      document.getElementById('exTX').disabled = cur === x.items.length - 1;
+    };
+    const draw = () => {
+      onNo = cur;
       const q = x.items[cur], last = cur === x.items.length - 1;
       const U = window.scUI, R = TU && TU.res(q.id), right = R ? TU.right(q.id) : 0;
       tShow = Date.now();
@@ -315,10 +332,7 @@
       if (nx) nx.onclick = () => show(cur + 1);
       if (g2) g2.onclick = ask;
       document.getElementById('exGo').textContent = goWord();
-      // 위쪽 줄 ‹ 이전 · n / N · 다음 › (원장 11/03 — 스크롤하지 않고 넘기기)
-      document.getElementById('exTN').textContent = `${cur + 1} / ${x.items.length}`;
-      document.getElementById('exTP').disabled = !cur;
-      document.getElementById('exTX').disabled = last;
+      navNow();
       paintBar();
       if (window.scImg) window.scImg.size(P);
       window.scrollTo(0, 0); if (U && U.panelUp) U.panelUp();
@@ -465,12 +479,15 @@
   // 복습: 문제 화면과 같은 부품(app.js — 결정 D-488). 위 줄 = 시험 › 이름 › 몇 번째 풀이 · ‹ › · [전체 문항] [틀린 문항만]
   async function reviewItem(id, no) {
     stopClock();
-    const c = await loadReview(id);
+    const h0 = location.hash, c = await loadReview(id);
+    if (location.hash !== h0) return;   // 불러오는 사이 다른 화면으로 갔으면 그리지 않음
     if (c.bad || c.r.result === 'closed') return review(id);
     const r = c.r, fix = c.fix, q = r.items.find(x => String(x.no) === String(no));
     if (!q) return review(id);
     const seq = r.items, i = seq.indexOf(q), prev = seq[i - 1], next = seq[i + 1];
     const href = x => `#/시험/${e(id)}/답안지/${x.no}`;
+    const pic = o => o ? [o.stem, ...(o.choices || [])].map(t => fix(t)).join('') : '';
+    const draw = () => {
     const U = window.scUI;
     window.scExamQ = q.id; window.scExamSrc = q.source;
     document.body.classList.add('done');
@@ -496,6 +513,10 @@
     U.wireItem(q.id, window.scExamSheet);
     U.fillStats(q.id);
     if (U.reopenPending) U.reopenPending(q.id, window.scExamSheet);   // 넘겨도 열어 둔 창 그대로(D-810)
+    };
+    if (!window.scImg) return draw();
+    window.scImg.turn({ now: pic(q), box: v, alive: () => location.hash === h0, draw,
+      near: () => [pic(next), pic(seq[i + 2]), pic(prev), [q.explain, q.bogi, q.more].map(t => fix(t)).join('')] });
   }
 
   // 답안지 「왜 틀렸나요?」(원장 12/06 ②): 틀림 = 개념 몰랐음 · 실수 · 시간 부족, 맞힘 = 찍어서 맞힘. 답을 안 쓴 문항(시간이 끝남)은 저절로 「시간 부족」

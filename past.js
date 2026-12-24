@@ -118,6 +118,7 @@
       await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
     }
   }
+  let justGraded = false;
   async function solveV(id) {
     const V = view(); if (window.crumbSet) crumbSet('기출 모의고사');
     document.body.classList.add('done');
@@ -130,26 +131,28 @@
     const zoom = () => +(localStorage.getItem('sc.pastZoom') || 100);
     // 원장 11/29: 내려받기는 위에 크게 · 휴대폰은 답안지가 시험지 아래라 「답안 입력 ↓」로 바로 · 「문제지 새 창」은 뺌
     V.innerHTML = `<div class="excrumb big"><a href="#/기출">기출 모의고사</a> › <b>${esc(r.title)}</b></div>
-      <div class="ptools"><button class="btn btn-p" id="pDl">⬇ 시험지 내려받기</button><button class="btn btn-s pjump" id="pJump">답안 입력 ↓</button>
+      <div class="ptools"><button class="btn btn-p" id="pDl">⬇ 시험지 내려받기</button><button class="btn btn-s pjump" id="pJump">답안지</button>
         <span class="pzoom"><button class="btn btn-s" data-z="-">－</button><span id="pZv">${zoom()}%</span><button class="btn btn-s" data-z="+">＋</button></span></div>
       <div class="psolve edge" id="pSolve"><div class="ppdf" id="pPdf" style="--pz:${zoom()}%"><p class="exnote">시험지를 불러오는 중…</p></div>
-        <aside class="pomr" id="pOmr"></aside><button class="pedge" id="pEdge" type="button" aria-label="답안지 꺼내기"><b>◂</b><span>답안지</span><small id="pEdgeN"></small></button></div>`;
+        <aside class="pomr" id="pOmr"><div class="phandle" id="pBar"></div><div id="pOmrIn"></div></aside></div>`;
         // 원장 12/08 (갤럭시 엣지 패널처럼): ① 답안지는 오른쪽 끝 손잡이를 끌거나 눌러 꺼냄 · 화면 아무 데나 한 번 누르면 닫힘 · 답안지를 오른쪽으로 밀어 넣어도 닫힘
     //   — 꺼내도 시험지는 비켜나지 않고 그 위에 뜸(시험지는 늘 화면 폭을 다 씀) · 좁은 화면(900px 이하)은 지금처럼 시험지 아래
     // ② 마우스로 시험지를 끌어 옆 · 아래로 밀어 봄 ③ 크기 단추 줄은 내려도 위에 남음(CSS sticky)
-    { const SV = document.getElementById('pSolve'), O = document.getElementById('pOmr'), E = document.getElementById('pEdge'), wide = () => !matchMedia('(max-width:900px)').matches;
-      const setOpen = on => { SV.classList.toggle('open', on); O.style.transform = ''; O.style.transition = ''; };
-      // 손잡이: 누르면 꺼냄 · 왼쪽으로 끌면 손가락을 따라 나오다가 1/4 넘게 끌었으면 꺼냄
-      E.onpointerdown = ev => { if (!wide()) return; ev.preventDefault(); const x0 = ev.clientX, W = O.offsetWidth + 16; let dx = 0; O.style.transition = 'none';
-        const mv = e => { dx = Math.max(0, x0 - e.clientX); O.style.transform = `translateX(${Math.max(0, W - dx)}px)`; };
-        const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); setOpen(dx < 6 || dx > W / 4); };
-        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); };
-      // 닫기: 답안지 · 손잡이 밖을 한 번 누름
+    // 원장 12/25: 휴대폰도 같은 엣지(아래에서) · ✕ = 이름표까지 닫음 → 위쪽 「답안지」 단추로 다시. 이름표 · 막대는 앱 전체가 app.js scEdge 하나를 씀
+    let setSt, E;
+    { const SV = document.getElementById('pSolve'), O = document.getElementById('pOmr'), X = window.scEdge, wide = () => innerWidth >= 900;
+      setSt = st => { SV.classList.toggle('open', st === 'open'); SV.classList.toggle('shut', st === 'shut'); O.style.transform = ''; O.style.transition = ''; };
+      const setOpen = on => setSt(on ? 'open' : 'tuck');
+      // 이름표: 누르면 꺼냄 · 끌면 손가락을 따라 나오다가 1/4 넘게 끌었으면 꺼냄
+      const size = () => wide() ? O.offsetWidth + 16 : O.offsetHeight;
+      E = X.tab('답안지', () => setOpen(true), d => { const W = size(); O.style.transition = 'none'; O.style.transform = `translate${wide() ? 'X' : 'Y'}(${Math.max(0, W - d)}px)`; }, (d, bad) => setOpen(!bad && d > size() / 4));
+      SV.appendChild(E); X.bar(document.getElementById('pBar'), O, () => setOpen(false));
+      // 닫기: 답안지 · 손잡이 밖을 한 번 누름(휴대폰은 시험지를 위에서 보며 고르므로 그대로 둠)
       const outside = ev => { if (!SV.isConnected){ document.removeEventListener('pointerdown', outside, true); return; }
-        if (SV.classList.contains('open') && !O.contains(ev.target) && !E.contains(ev.target)) setOpen(false); };
+        if (wide() && SV.classList.contains('open') && !O.contains(ev.target) && !E.contains(ev.target)) setOpen(false); };
       document.addEventListener('pointerdown', outside, true);
       // 닫기: 답안지를 오른쪽으로 밀기(손가락을 따라 들어감 · 1/4 넘게 밀면 닫힘)
-      O.addEventListener('pointerdown', ev => { if (!wide() || !SV.classList.contains('open')) return; const x0 = ev.clientX, y0 = ev.clientY, W = O.offsetWidth; let dx = 0, on = false;
+      O.addEventListener('pointerdown', ev => { if (!wide() || ev.target.id === 'pBar' || !SV.classList.contains('open')) return; const x0 = ev.clientX, y0 = ev.clientY, W = O.offsetWidth; let dx = 0, on = false;
         const mv = e => { dx = e.clientX - x0; if (!on && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(e.clientY - y0) * 1.5) { on = true; O.style.transition = 'none'; }
           if (on) O.style.transform = `translateX(${Math.max(0, dx)}px)`; };
         const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (on) setOpen(dx < W / 4); };
@@ -162,14 +165,15 @@
         const up = () => { P.classList.remove('drag'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
         window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); }; }
     const omr = () => {
-      const box = document.getElementById('pOmr'); if (!box) return;
+      const box = document.getElementById('pOmrIn'); if (!box) return;
       const ans = graded ? last.ans || {} : {}, sc = graded ? score(r, ans) : null;
-      const nPick = Object.values(picks).filter(Boolean).length, en = document.getElementById('pEdgeN'); if (en) en.textContent = graded ? '' : `${nPick} / ${r.n}`;
-      box.innerHTML = `<div class="sheetgo st"><span class="sub">${graded ? '' : `고름 ${nPick} / ${r.n}`}</span>${graded ? `<span class="penscore">${sc.txt}</span>` : '<span style="flex:1"></span>'}
-          ${graded ? '<button class="btn btn-s" id="pNew">새로 풀기</button>' : '<button class="btn btn-p" id="pGrade">채점하기</button>'}</div>
+      const nPick = Object.values(picks).filter(Boolean).length; E.lastChild.textContent = graded ? sc.txt : `${nPick} / ${r.n}`;
+      box.innerHTML = `<div class="sheetgo st"><b>답안지</b><span class="sub">${graded ? '' : `${nPick} / ${r.n}`}</span>${graded ? `<span class="penscore">${sc.txt}</span>` : '<span style="flex:1"></span>'}
+          ${graded ? '<button class="btn btn-s" id="pNew">새로 풀기</button>' : '<button class="btn btn-p" id="pGrade">채점하기</button>'}<button class="ic" id="pX" aria-label="닫기">✕</button></div>
         <div class="sheet pen4">${Array.from({ length: r.n }, (_, i) => { const no = i + 1, a = ans[no];
           return `<div class="srow" data-no="${no}">${window.penRow(no, picks[no] || 0, r.answers[i], graded, !!(a && a.ok))}</div>`; }).join('')}</div>
-        <div class="pbtns">${!r.a_file ? '<span class="sub">이 회차는 해설지가 없어요</span>' : graded ? '<button class="btn btn-p" id="pA">해설지 보기</button>' : '<span class="sub">채점하면 해설지가 열려요</span>'}<button class="btn btn-s pjump" id="pUp">시험지로 ↑</button></div>`;
+        <div class="pbtns">${!r.a_file ? '<span class="sub">이 회차는 해설지가 없어요</span>' : graded ? '<button class="btn btn-p" id="pA">해설지 보기</button>' : '<span class="sub">채점하면 해설지가 열려요</span>'}</div>`;
+      document.getElementById('pX').onclick = () => setSt('shut');
       if (!graded) box.querySelectorAll('.srow').forEach(row => row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
         const no = +row.dataset.no; picks[no] = picks[no] === k + 1 ? 0 : k + 1; savePicks(id, picks); omr(); }));
       const g = document.getElementById('pGrade');
@@ -179,15 +183,15 @@
         const a = {}; for (let i = 0; i < r.n; i++) { const no = i + 1; if (!r.answers[i]) a[no] = { sel: picks[no] || 0, ok: true }; else if (picks[no]) a[no] = { sel: picks[no], ok: picks[no] === r.answers[i] }; }   // 정답 0 = 모두 정답 처리된 문항(교육청 정정)
         const tid = 'P' + Date.now().toString(36), s2 = score(r, a);
         window.putTest({ id: tid, title: r.title, ids: [], kind: '기출 모의고사', past: id, n: r.n, status: '끝', ans: a, score: s2.txt, end: new Date().toISOString() });
-        savePicks(id, {}); sessionStorage.setItem('sc.pastShow', tid);
+        savePicks(id, {}); sessionStorage.setItem('sc.pastShow', tid); justGraded = true;
         solveV(id);
       };
       const nb = document.getElementById('pNew'); if (nb) nb.onclick = () => { sessionStorage.removeItem('sc.pastShow'); graded = false; picks = {}; omr(); };
       const pa = document.getElementById('pA'); if (pa) pa.onclick = () => window.scPastOpen(r.a_file);
-      document.getElementById('pUp').onclick = () => document.getElementById('pPdf').scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
     omr();
-    document.getElementById('pJump').onclick = () => document.getElementById('pOmr').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('pJump').onclick = () => setSt('open');
+    if (justGraded){ justGraded = false; setSt('open'); }   // 채점한 바로 뒤에는 점수가 보이게 꺼내 둠
     document.getElementById('pDl').onclick = () => window.scPastDownload(r.q_file, r.title + ' - 문제지.pdf');
     V.querySelectorAll('[data-z]').forEach(b => b.onclick = () => {   // 시험지 크게 · 작게(100~250%, 25%씩) — 넘치면 시험지 칸 안에서 옆으로 밀어 봄
       const z = Math.min(250, Math.max(100, zoom() + (b.dataset.z === '+' ? 25 : -25)));

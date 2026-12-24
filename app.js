@@ -386,38 +386,57 @@ function panelHead(tab){
   panelTab = tab;
   const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', INK_ON && !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
   return `<div class="phandle" id="phandle"></div><div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
-    <span class="sp"></span><button class="ic shbtn" id="pmin" aria-label="접기" title="접기">▼</button><button class="ic shbtn" id="pmax" aria-label="크게" title="크게">⤢</button><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
+    <span class="sp"></span><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
 }
-// 휴대폰 아래 판 높이(D-813): 접기(한 줄) · 반 · 크게 — 문제를 넘겨도 그대로. 태블릿 · PC(옆 창)에는 단추가 안 보임
-function sheetSet(st){ document.body.classList.toggle('sheet-min', st === 'min'); document.body.classList.toggle('sheet-max', st === 'max'); try { sessionStorage.setItem('sc.sheet', st); } catch(e){} }
-// 아래 판 손잡이: 끌면 높이가 바뀜 · 아주 내리면 접기, 끝까지 올리면 크게. 정한 높이는 앱을 닫을 때까지 그대로(원장 12/24)
+// 엣지 하나로(원장 12/25 「OMR 카드도 엣지로 만들었으면 얘도」): 메모 · 답안지 · 개념 카드 · 커뮤니티 · AI 판과 기출 모의고사 답안지가 같은 규칙.
+// 밀어 넣으면 이름표만 남고(쓰던 것 그대로) · 이름표를 누르거나 끌면 나오고 · ✕는 이름표까지 닫음. 휴대폰은 아래(옆으로 밀면 「뒤로」와 겹침) · 900px부터는 오른쪽
+const EDGE_R = () => innerWidth >= 900;
+// 이름표. pull = 꺼내기 · move(끈 길이)가 있으면 손가락을 따라 나옴 · end(끈 길이) = 손을 뗌
+function edgeTab(label, pull, move, end){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'etab'; b.setAttribute('aria-label', label + ' 꺼내기'); b.innerHTML = '<i></i><span></span><small></small>'; b.children[1].textContent = label;
+  let drag = false;
+  b.onpointerdown = e => { if (e.button) return; const r = EDGE_R(), p0 = r ? e.clientX : e.clientY; let d = 0, on = false; drag = false;
+    const mv = m => { d = Math.max(0, p0 - (r ? m.clientX : m.clientY)); if (!on && d < 6) return; on = drag = true; if (move) move(d); };
+    const up = u => { ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => window.removeEventListener(t, i ? up : mv)); if (!on) return; if (end) end(d, u.type === 'pointercancel'); else if (d > 24) pull(); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); };
+  b.onclick = () => { if (drag){ drag = false; return; } pull(); };
+  return b; }
+// 아래 판 높이: 막대를 끌면 바뀜 · 아주 내리면 들어감 · 끝까지 올리면 크게. 정한 높이는 앱을 닫을 때까지 그대로(원장 12/24)
 function sheetH(v){ if (v) document.documentElement.style.setProperty('--sh', v); }
-try { sheetH(sessionStorage.getItem('sc.sheetH')); } catch(e){}
-function wireHandle(){
-  const h = document.getElementById('phandle'); if (!h) return;
-  h.onpointerdown = e => { h.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = panel.offsetHeight, vh = innerHeight; let p = 0;
-    h.onpointermove = m => { const d = y0 - m.clientY; if (!p && Math.abs(d) < 6) return; p = Math.min(92, Math.max(8, (h0 + d) / vh * 100)); document.body.classList.remove('sheet-min', 'sheet-max'); sheetH(p.toFixed(1) + 'vh'); };
-    h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; if (!p) return;
-      const keep = p < 25 || p > 80 ? '50vh' : p.toFixed(1) + 'vh'; sheetH(keep); try { sessionStorage.setItem('sc.sheetH', keep); } catch(x){}
-      sheetSet(p < 25 ? 'min' : p > 80 ? 'max' : 'half'); }; };
-}
+function sheetEnd(p){ const keep = p < 25 ? '' : p > 80 ? 'calc(100vh - 64px)' : p.toFixed(1) + 'vh'; if (keep){ sheetH(keep); try { sessionStorage.setItem('sc.sheetH', keep); } catch(x){} } return !!keep; }
+function sheetBack(){ let v = ''; try { v = sessionStorage.getItem('sc.sheetH'); } catch(e){} sheetH(v || '50vh'); }
+sheetBack();
+// 판 막대: 휴대폰은 위아래로 끌어 높이 · PC는 오른쪽으로 끌어 넣기. 한 번 누르면 들어감
+function edgeBar(h, box, tuck){ if (!h) return;
+  h.onpointerdown = e => { if (e.button) return; e.preventDefault(); h.setPointerCapture(e.pointerId); const r = EDGE_R(), x0 = e.clientX, y0 = e.clientY, h0 = box.offsetHeight, vh = innerHeight; let p = 0, dx = 0, on = false;
+    h.onpointermove = m => { const d = r ? m.clientX - x0 : y0 - m.clientY; if (!on && Math.abs(d) < 6) return; on = true;
+      if (r){ dx = Math.max(0, d); box.style.transform = `translateX(${dx}px)`; } else { p = Math.min(92, Math.max(8, (h0 + d) / vh * 100)); sheetH(p.toFixed(1) + 'vh'); } };
+    h.onpointerup = h.onpointercancel = u => { h.onpointermove = h.onpointerup = h.onpointercancel = null; box.style.transform = '';
+      if (!on){ if (u.type === 'pointerup') tuck(); return; }
+      if (r ? dx > box.offsetWidth / 4 : !sheetEnd(p)){ sheetBack(); tuck(); } }; }; }
+let ptab = null, ptabQ = '';   // 넣어 둔 판의 이름표 · 그때 문항
+function ptabOff(){ if (ptab){ ptab.remove(); ptab = null; } document.body.classList.remove('panel-tuck'); }
+function panelShow(){ const same = ptabQ === (curQ() || '') && panelTab !== '답안지'; ptabOff(); if (same){ document.body.classList.add('panel-open'); markIcons(); } else panelGo(panelTab); }
+function panelTuck(){ if (!document.body.classList.contains('panel-open')) return; const a = document.activeElement; if (a && panel.contains(a)) a.blur();
+  ptabOff(); ptabQ = curQ() || ''; document.body.classList.remove('panel-open'); document.body.classList.add('panel-tuck'); markIcons();
+  const name = {'개념': '개념 카드', '메모': '암기 메모', '필기': '필기 노트', 'AI': 'AI 질문'}[panelTab] || panelTab; let out = false;
+  const pull = t => { ptab = null; panelShow(); if (t) t.remove(); };
+  const t = ptab = edgeTab(name, () => pull(t), d => { if (EDGE_R()) return; if (!out){ out = true; t.style.opacity = 0; ptab = null; panelShow(); } sheetH(Math.min(innerHeight * .92, d + 44) + 'px'); },
+    (d, bad) => { if (!out){ if (!bad && d > 24) pull(t); return; } t.remove(); const p = (d + 44) / innerHeight * 100; if (bad || p < 12){ sheetBack(); panelTuck(); } else if (p < 25) sheetBack(); else sheetEnd(p); });
+  document.body.appendChild(t); }
 // 글자판: 안드로이드는 화면이 줄고(viewport 설정), 아이폰은 줄지 않아 판을 글자판 위로 올림
 if (window.visualViewport){ const kb = () => { const v = visualViewport, el = document.activeElement, on = innerWidth < 900 && v.scale < 1.05 && document.body.classList.contains('panel-open') && !!el && panel.contains(el) && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName)) && v.height < 560;
     const gap = on ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0, r = document.documentElement.style;
     document.body.classList.toggle('kb', on); r.setProperty('--kb', gap + 'px'); if (gap > 80) panel.style.height = Math.round(v.height / 2) + 'px'; else panel.style.height = ''; };
   visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); document.addEventListener('focusin', kb); document.addEventListener('focusout', () => setTimeout(kb, 50)); }
 // 휴대폰에서 판을 처음 열거나 판을 연 채 다른 문항으로 갈 때: 문제가 아직 아래에 있으면 문제 머리를 위로 올려 보임(읽던 자리는 그대로)
-function panelUp(){ const c = document.body.classList; if (innerWidth >= 900 || !c.contains('panel-open') || c.contains('sheet-min')) return;
+function panelUp(){ const c = document.body.classList; if (innerWidth >= 900 || !c.contains('panel-open')) return;
   const q = document.querySelector('.bar2.qh'), t = q ? q.getBoundingClientRect().top : 0; if (t > 64) window.scrollBy(0, t - 64); }
+function panelGo(t){ const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => (onExamItem() || onExamTake()) && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()}; if (go[t]) go[t](); }
 function wirePanel(){
-  panel.classList.toggle('pmemo', panelTab === '메모'); wireHandle();
+  panel.classList.toggle('pmemo', panelTab === '메모'); edgeBar(document.getElementById('phandle'), panel, panelTuck); ptabOff();
   document.getElementById('px').onclick = closePanel;
-  const pmin = document.getElementById('pmin'), pmax = document.getElementById('pmax');
-  if (pmin) pmin.onclick = e => { e.stopPropagation(); sheetSet(document.body.classList.contains('sheet-min') ? 'half' : 'min'); };
-  if (pmax) pmax.onclick = e => { e.stopPropagation(); sheetSet(document.body.classList.contains('sheet-max') ? 'half' : 'max'); };
-  const ph = panel.querySelector('.ph'); if (ph) ph.onclick = e => { if (document.body.classList.contains('sheet-min') && !e.target.closest('button')) sheetSet('half'); };
-  const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => (onExamItem() || onExamTake()) && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
-  panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => go[b.dataset.t]());
+  panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => panelGo(b.dataset.t));
   panel.scrollTop = 0;
   const tb = panel.querySelector('.ptabs'), tn = tb && tb.querySelector('.on'); if (tn) tb.scrollLeft = Math.max(0, tn.offsetLeft - tb.offsetLeft - 24);
   const was = document.body.classList.contains('panel-open');
@@ -751,7 +770,7 @@ function openAI(id){
   wirePanel();
   document.getElementById('aiq').oninput = e => { try { localStorage.setItem('sc.ai.' + id, e.target.value); } catch(_){} };
 }
-function closePanel(){ stack = []; document.body.classList.remove('panel-open'); markIcons(); }
+function closePanel(){ stack = []; ptabOff(); document.body.classList.remove('panel-open'); markIcons(); }
 
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href^="#/개념/"]');
@@ -1556,7 +1575,7 @@ document.addEventListener('keydown', ev => {
 });
 // 화면을 좌우로 밀면 이전 · 다음 문항(키보드 없는 태블릿 · U4). 메모 · 패널 · 표 · 번호표 · 그림 위에서는 움직이지 않는다
 let swX = 0, swY = 0, swT = 0, swOk = false;
-document.addEventListener('touchstart', e => { const p = e.touches[0]; swOk = localStorage.getItem('sc.swipe') !== 'off' && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24 && !e.target.closest('.panel, [contenteditable="true"], textarea, input, table, .exomr, .pal');
+document.addEventListener('touchstart', e => { const p = e.touches[0]; swOk = localStorage.getItem('sc.swipe') !== 'off' && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24 && !e.target.closest('.panel, .etab, [contenteditable="true"], textarea, input, table, .exomr, .pal');
   swX = p.clientX; swY = p.clientY; swT = Date.now(); }, {passive: true});
 document.addEventListener('touchend', e => { if (!swOk) return; const p = e.changedTouches[0], dx = p.clientX - swX, dy = p.clientY - swY;
   if (Date.now() - swT < 800 && Math.abs(dx) > 60 && Math.abs(dy) < Math.max(60, Math.abs(dx) * 0.5) && !String(getSelection())) document.dispatchEvent(new KeyboardEvent('keydown', {key: dx < 0 ? 'ArrowRight' : 'ArrowLeft', bubbles: true})); }, {passive: true});
@@ -1610,7 +1629,9 @@ function route(){
   // 받은 시험 복습(#/시험/…/답안지/번호)에서 문항을 넘길 때도 창 유지(원장 11/29 · D-810)
   const rv = /^\/시험\/[^/]+\/답안지\/\d+$/.test(h), kindK = rv ? '복습' : kind;
   const keepTab = (kindK === '문항' || kindK === '복습') && lastKind === kindK && document.body.classList.contains('panel-open') && ['메모', '필기', '답안지', '커뮤니티', 'AI'].includes(panelTab) ? panelTab : '';
-  if (keepTab) pendingTab = keepTab; else { pendingTab = ''; closePanel(); }
+  if (keepTab) pendingTab = keepTab;
+  else if (document.body.classList.contains('panel-tuck') && (kindK === '문항' || kindK === '복습') && lastKind === kindK && panelTab !== '개념') pendingTab = '';   // 넣어 둔 판의 이름표는 문항을 넘겨도 그대로
+  else { pendingTab = ''; closePanel(); }
   lastKind = kindK;
   { const S9 = sess(); if (S9 && ((S9.review && kind !== '문항' && kind !== '풀기') || (S9.one && !(kind === '문항' && S9.ids.includes(arg))))) saveSess(null); }   // 답안지에서 문항 보러 간 묶음 · 오답 노트 한 문제는 그 문항 밖으로 나가면 끝   // 답안지에서 문항 보러 간 묶음은 문항 밖으로 나가면 끝
   window.scExamStop(); clearInterval(sesClock); wake(false);
@@ -1646,6 +1667,7 @@ function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab
 // 시험 푸는 화면에서 문항을 넘길 때(주소는 그대로): 열어 둔 창을 새 문항으로 다시 그린다
 function refreshPanel(id, sheet){ if (!document.body.classList.contains('panel-open')) return;
   ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[panelTab]?.(); }
+window.scEdge = { tab: edgeTab, bar: edgeBar, back: sheetBack, end: sheetEnd, set: sheetH };
 window.scUI = { panelUp, reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
   toolsHTML, qheadHTML, frameHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };

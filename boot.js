@@ -204,7 +204,7 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=69';
+  s.src = 'app.js?v=70';
   window.scIsAdmin = isAdmin;
   s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=1'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
   document.body.appendChild(s);

@@ -41,7 +41,19 @@ html.ipwin .top .in{padding-left:72px}   /* 아이패드(iPadOS 26) 창 모드 �
 .main{flex:1;min-width:0;overflow-x:clip}   /* 넓은 그림 · 표가 화면을 옆으로 밀어 왼쪽이 잘리지 않게(원장 11/03) */
 html,body{overflow-x:clip;overscroll-behavior-y:none}   /* 당겨서 새로고침 막기 — 풀던 중 앱이 다시 불러와짐(원장 12/24) */
 .panel{overflow-x:hidden;overscroll-behavior:contain}
-.phandle{display:none}
+/* 엣지(원장 12/25): 메모 판 · 기출 답안지가 같은 이름표(.etab) · 같은 막대(.phandle). 휴대폰은 아래 · 900px부터 오른쪽 */
+.phandle{display:block;position:sticky;top:calc(50vh - 57px);height:0;z-index:7;cursor:pointer;touch-action:none}
+.phandle:before{content:"";position:absolute;left:-20px;top:-40px;width:18px;height:80px}
+.phandle:after{content:"";position:absolute;left:-14px;top:-20px;width:4px;height:40px;border-radius:2px;background:#C9CFD8}
+.phandle:hover:after{background:var(--primary)}
+.etab{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:29;display:flex;flex-direction:column;align-items:center;gap:8px;width:38px;padding:14px 0;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;background:#fff;box-shadow:-2px 2px 10px rgba(25,31,40,.10);cursor:pointer;touch-action:none;font:inherit;color:#191F28;user-select:none;-webkit-user-select:none}
+.etab i:before{content:"◂";font-style:normal;font-weight:700;color:var(--primary)}.etab span{writing-mode:vertical-rl;font-size:14px;font-weight:700;letter-spacing:2px}.etab small{writing-mode:vertical-rl;font-size:12px;color:var(--sub)}.etab small:empty{display:none}
+@media (max-width:899px){
+  .etab{right:auto;top:auto;left:50%;bottom:0;transform:translateX(-50%);flex-direction:row;width:auto;height:calc(44px + env(safe-area-inset-bottom,0px));padding:0 22px env(safe-area-inset-bottom,0px);border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;box-shadow:0 -3px 16px rgba(25,31,40,.16);white-space:nowrap}
+  .etab i:before{content:"";display:block;width:8px;height:8px;margin-top:4px;border-left:2px solid var(--primary);border-top:2px solid var(--primary);transform:rotate(45deg)}
+  .etab span,.etab small{writing-mode:horizontal-tb;letter-spacing:0;font-size:15px}.etab small{font-size:13px}
+  body.panel-tuck .wrap{padding-bottom:120px}
+}
 .wrap{max-width:1060px;margin:0 auto;padding:20px 24px 120px}   /* 화면을 꽉 채우지 않고 가운데(알렌과 비슷한 폭) */
 .panel{display:none;position:sticky;top:57px;width:max(380px,40vw);   /* 본문 6 : 패널 4 (원장 10/28) */height:calc(100vh - 57px);overflow:auto;border-left:1px solid var(--line);background:var(--bg);padding:16px 20px 60px}
 body.panel-open .panel{display:block}
@@ -437,24 +449,16 @@ h1.hh1 .harc{margin-left:auto}h1.hh1 .harc+.fold{margin-left:0}
 .nchip{display:inline-block;background:#EEF3FF;color:var(--primary);border-radius:6px;padding:0 6px;margin-right:4px;font-size:13px}
 .nbdel{margin-left:8px;font-size:12px;color:var(--sub);text-decoration:underline}
 .nbcard a.nbh{color:var(--text)}
-.shbtn{display:none}
-@media (max-width:899px){   /* 휴대폰 아래 판: 접기(한 줄) · 반 · 크게 — 문제는 판 뒤로 끝까지 밀려 내려감 */
-  .shbtn{display:grid}
+@media (max-width:899px){   /* 휴대폰 아래 판 — 문제는 판 뒤로 끝까지 밀려 내려감 */
   body.panel-open .wrap{padding-bottom:calc(var(--sh,50vh) + 40px)}
-  body.panel-open.sheet-min .panel{height:60px;overflow:hidden;padding-top:8px;padding-bottom:8px}
-  body.panel-open.sheet-min .wrap{padding-bottom:96px}
-  body.panel-open.sheet-min .panel > :not(.ph){display:none}
-  body.panel-open.sheet-min .phandle + .ph{top:0}
-  body.panel-open.sheet-max .panel{height:calc(100vh - 64px)}
-  body.panel-open.sheet-min #pmin{transform:rotate(180deg)}
   .memo{min-height:30vh}
   /* 위 문제 · 아래 판이 반반, 따로 밀림(원장 12/24 「시안대로 고쳐」): 시계 · 번호 줄은 판이 열린 동안 붙어 있지 않음 */
-  body.panel-open:not(.sheet-min) .exhead{position:static}
+  body.panel-open .exhead{position:static}
   body.panel-open .panel{padding:0 16px 14px;border-top:0;border-radius:16px 16px 0 0;box-shadow:0 -4px 20px rgba(25,31,40,.12)}
-  .phandle{display:block;position:sticky;top:0;z-index:6;height:20px;margin:0 -16px;background:var(--bg);touch-action:none;cursor:ns-resize}
-  .phandle:after{content:"";position:absolute;left:50%;top:8px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#C9CFD8}
+  .phandle{position:sticky;top:0;z-index:6;height:20px;margin:0 -16px;background:var(--bg);touch-action:none;cursor:ns-resize}
+  .phandle:before{display:none}.phandle:after{left:50%;top:8px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#C9CFD8}
   .phandle + .ph{position:sticky;top:20px;z-index:6;background:var(--bg);margin-bottom:4px;padding-bottom:4px}
-  body.panel-open:not(.sheet-min) .panel.pmemo{display:flex;flex-direction:column;overflow:hidden}
+  body.panel-open .panel.pmemo{display:flex;flex-direction:column;overflow:hidden}
   .phandle + .ph .ptabs{scrollbar-width:none}.phandle + .ph .ptabs::-webkit-scrollbar{display:none}
   .phandle + .ph .ptabs + .sp{display:none}   /* 탭 글자가 잘리지 않게 자리를 다 줌 */
   .pmemo>*{flex:none}
@@ -465,7 +469,7 @@ h1.hh1 .harc{margin-left:auto}h1.hh1 .harc+.fold{margin-left:0}
   .pmemo .memo{flex:1 1 0;min-height:56px;overflow:auto;overscroll-behavior:contain}
   .pmemo .mfoot{margin-top:4px}
   body.panel-open.kb .top,body.kb .pmemo .nhead,body.kb .pmemo .ntabs,body.kb .pmemo .nlinks,body.kb .pmemo .mfoot{display:none}   /* 글자판이 올라오면 문제 · 메모만 */
-  body.panel-open.kb:not(.sheet-max) .panel{height:50vh}
+  body.panel-open.kb .panel{height:50vh}
   body.panel-open .ig-bar{display:none!important}
 }
 /* 기출 모의고사(D-809): 칩 다섯 줄 · 회차 목록 · 풀기(시험지 + OMR) */
@@ -479,22 +483,27 @@ h1.hh1 .harc{margin-left:auto}h1.hh1 .harc+.fold{margin-left:0}
 .prw .btn.muted{color:#B4B2A9;cursor:default}
 .psolve{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;margin-top:10px;align-items:start}
 .psolve.edge{grid-template-columns:minmax(0,1fr)}   /* 답안지 = 갤럭시 엣지 패널처럼 오른쪽에서 꺼내는 판(원장 12/08) */
-.psolve.edge .pomr{position:fixed;top:116px;right:12px;width:270px;max-height:calc(100vh - 130px);background:#fff;z-index:15;box-shadow:0 8px 28px rgba(25,31,40,.18);transform:translateX(calc(100% + 16px));transition:transform .22s ease;touch-action:pan-y}
+.psolve.edge .pomr{position:fixed;top:116px;right:12px;width:310px;overflow-x:hidden;max-height:calc(100vh - 130px);background:#fff;z-index:15;box-shadow:0 8px 28px rgba(25,31,40,.18);transform:translateX(calc(100% + 16px));transition:transform .22s ease;touch-action:pan-y}
 .psolve.edge.open .pomr{transform:none}
-.pedge{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:14;display:flex;flex-direction:column;align-items:center;gap:6px;width:38px;padding:14px 0;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;background:#fff;box-shadow:-2px 2px 10px rgba(25,31,40,.10);cursor:pointer;touch-action:none;font:inherit;color:var(--ink,#191F28)}
-.pedge b{color:#2F6BFF}.pedge span{writing-mode:vertical-rl;font-size:14px;font-weight:700;letter-spacing:2px}.pedge small{writing-mode:vertical-rl;font-size:12px;color:var(--sub)}.psolve.edge.open .pedge{opacity:0;pointer-events:none}
+.pomr .sheetgo .sub,.pomr .penscore{white-space:nowrap}.pomr .sheetgo .ic{flex:none}
+@media (min-width:900px){ body.panel-tuck .wrap{padding-right:52px} }   /* 이름표가 문제 글을 가리지 않게 */
+.psolve.edge.open .etab,.psolve.edge.shut .etab{opacity:0;pointer-events:none}
+.pomr .phandle{top:50%}.pomr .phandle:before{left:-10px;width:14px}.pomr .phandle:after{left:-7px}
 .ptools{position:sticky;top:57px;z-index:6;background:var(--bg);padding:8px 0}   /* 내려도 크기 단추 줄은 위에 남음(원장 12/08) */
 .ppdf.drag{cursor:grabbing;user-select:none}.ppdf{cursor:default}.pomr{user-select:none;-webkit-user-select:none}
 .wrap.full{max-width:none}
 @media (min-width:1441px){ body.pfull .layout,body.pfull .top .in{max-width:none} }   /* 기출 풀기는 아주 넓은 PC에서도 1100 가운데를 풀고 화면을 다 씀(원장 12/08) */
 .ppdf{border:1px solid var(--line);border-radius:10px;padding:8px;background:#fff;min-height:300px;overflow-x:auto}.ppage{display:block;width:var(--pz,100%);max-width:none;margin:0 auto 10px;box-shadow:0 0 0 1px var(--line)}
-.ptools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0}.pjump{display:none}
+.ptools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0}.ptools .pjump{display:none}.ptools:has(+ .psolve.shut) .pjump{display:inline-flex}
 .pzoom{margin-left:auto;display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--sub)}
 .psolve>*{min-width:0}   /* 확대해도 화면 전체가 옆으로 밀리지 않게 — 시험지 칸 안에서만 밀림(원장 11/29 휴대폰) */
 .ppdf{max-width:100%;-webkit-overflow-scrolling:touch}.pzoom .btn{min-width:36px;padding:4px 8px}.excrumb.big{flex-wrap:wrap}
 .pomr{position:sticky;top:116px;max-height:calc(100vh - 130px);overflow:auto;border:1px solid var(--line);border-radius:10px;padding:10px}
 .pomr .dot{cursor:pointer}.pbtns{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-@media (max-width:900px){ .psolve{grid-template-columns:1fr} .pedge{display:none} .psolve.edge .pomr{position:static;max-height:none;width:auto;transform:none;box-shadow:none} .pomr{position:static;max-height:none} .pjump{display:inline-flex} .ptools .btn{padding:8px 12px} }
+@media (max-width:899px){ .psolve{grid-template-columns:1fr} .ptools .btn{padding:8px 12px}   /* 휴대폰 답안지도 아래 엣지(원장 12/25) */
+  .psolve.edge .pomr{inset:auto 0 0 0;width:auto;height:var(--sh,50vh);max-height:none;padding:0 16px 24px;border:0;border-radius:16px 16px 0 0;z-index:30;box-shadow:0 -4px 20px rgba(25,31,40,.12);transform:translateY(calc(100% + 24px));overscroll-behavior:contain}
+  .psolve.edge.open .pomr{transform:none}.psolve.edge{padding-bottom:60px}.psolve.edge.open{padding-bottom:var(--sh,50vh)}
+  .pomr .phandle{top:0}.pomr .phandle:after{left:50%}.pomr .sheetgo{position:sticky;top:20px;z-index:5;background:#fff;padding-bottom:6px} }
 .sheetgo .penscore{font-size:20px;margin-left:auto}
 .hist td{font-size:14px;vertical-align:middle}.hist tr.again td{background:var(--soft);color:var(--sub);border-top:0}.hist tr.again td:nth-child(3){padding-left:18px}.hist td.bad{color:var(--danger);font-weight:700}.hist .btn{white-space:nowrap}
 @media(max-width:600px){   /* 휴대폰: 이력 표 끝 단추가 잘리지 않게 한 줄 = 두 줄 카드(원장 11/30 사진) — 위: 테스트 이름 · 아래: 날짜 · 종류 · 맞힘 · 틀림 · 단추 */
@@ -605,9 +614,9 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <script src="units.js?v=3"></script>
 <script src="sync.js?v=7"></script>
 <script src="exam.js?v=40"></script>
-<script src="past.js?v=9"></script>
+<script src="past.js?v=10"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=77"></script>
+<script src="boot.js?v=78"></script>
 
 </body>
 </html>

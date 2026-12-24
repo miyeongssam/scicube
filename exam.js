@@ -238,10 +238,10 @@
     let cur = 0;
     // 한 문제씩 정답 확인(원장 12/21 「어디서 풀든 같게」 · D-965): 내 묶음(오늘의 10문항 · 단원별 · 오답 노트 · 내 시험지)만 c.tutor가 온다
     // c.tutor = {on, set(on), res(id)→{sel,ok}|null, right(id), check(id, sel, secs, bogi), sol(id)→html, after(el)} · 학원 시험 · 숙제에는 없음(정답이 제출 뒤에만 옴 D-457)
-    const TU = c.tutor; let tOn = !!(TU && TU.on), tShow = Date.now();
+    const TU = c.tutor; const tOn = !!(TU && TU.on); let tShow = Date.now();   // 방식은 시작할 때 고른 대로 — 시험지 위 줄 스위치는 뺌(원장 12/24 「이 단추는 필요가 없지」)
     const goWord = () => TU && tOn ? '결과 보기' : '제출하기';
     v().innerHTML = `<h1>${e(x.name)}${c.sub ? ` <span class="exnote">${c.sub}</span>` : ''}</h1>
-      <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>${TU ? `<button class="exmode ${tOn ? 'on' : ''}" id="exMode" title="켜면 고른 뒤 「정답 확인」으로 바로 채점 · 해설"><i></i>한 문제씩 정답 확인</button>` : ''}
+      <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>
         <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
           <span class="exnav"><button class="btn btn-s" id="exTP">‹ 이전</button><span class="exnote" id="exTN"></span><button class="btn btn-s" id="exTX">다음 ›</button>
             ${c.pause ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">${goWord()}</button></span></div></div>
@@ -374,8 +374,6 @@
       m.querySelectorAll('.left a').forEach(a => a.onclick = () => { closeAsk(); show(+a.dataset.i); });
     }
     document.getElementById('exGo').onclick = ask;
-    const mb = document.getElementById('exMode');
-    if (mb) mb.onclick = () => { tOn = !tOn; TU.set(tOn); mb.classList.toggle('on', tOn); show(cur); };
     const T = document.getElementById('exT'), mmss = t => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
     const sw = c.sw ? { sec: c.sw.sec || 0, on: !!c.sw.on } : null;
     const swSave = () => { if (sw && c.sw.save) c.sw.save(sw.sec, sw.on); };

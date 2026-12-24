@@ -5,7 +5,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 // 선지 글: 카드의 분수 {{위 | 아래}}를 문제 글과 같은 분수 꼴로 그린다(선지는 글자 그대로라 「{{1 | 3}}」이 보이던 것 — 원장 2026-11-28 원본 대조)
 // 선지 분수(2026-12-24): 「{{√ 2h | g}}」(√ 띄움) = 분수 전체를 덮는 근호 · 「{{√3 | 2}}」(붙임) = 분자에만 √ — 문제 글(build_review.math)과 같은 꼴
 const RTSVG = '<span class="rs"><svg viewBox="0 0 12 40" preserveAspectRatio="none"><path d="M0.5 25 L3.5 22 L7 38.5 L11.6 0.6 L12 0.6" fill="none" stroke="currentColor" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg></span>';
-const chTXT = s => esc(s).replace(/\{\{\s*(?:(√)\s+)?(.+?)\s*\|\s*(.+?)\s*\}\}/g, (m, r, a, b) => { const f = `<span class="fr"><span class="nu">${a}</span><span>${b}</span></span>`; return r ? `<span class="rt">${RTSVG}<span class="ri">${f}</span></span>` : f; })
+// 선지 √(식)(2026-12-24): 문제은행 꼴 √(…)을 짝 맞는 괄호까지 읽어 가로줄이 덮는 근호로 — 「√(2gh)」가 글자 그대로 보이던 것
+const chRT = t => { let i = t.indexOf('√('); while (i >= 0){ let d = 0, j = i + 1; for (; j < t.length; j++){ if (t[j] === '(') d++; else if (t[j] === ')' && !--d) break; }
+  if (j < t.length){ const b = t.slice(i + 2, j); t = t.slice(0, i) + `<span class="rt${b.includes('{{') ? '' : ' rt1'}">${RTSVG}<span class="ri">${b}</span></span>` + t.slice(j + 1); }
+  i = t.indexOf('√(', i + 1); } return t; };
+const chTXT = s => chRT(esc(s)).replace(/\{\{\s*(?:(√)\s+)?(.+?)\s*\|\s*(.+?)\s*\}\}/g, (m, r, a, b) => { const f = `<span class="fr"><span class="nu">${a}</span><span>${b}</span></span>`; return r ? `<span class="rt">${RTSVG}<span class="ri">${f}</span></span>` : f; })
   .replace(/_\{([^{}]*)\}/g, '<sub>$1</sub>').replace(/\^\{([^{}]*)\}/g, '<sup>$1</sup>');   // 첨자 H_{2}O · A^{−}도 문제 글처럼(2026-12-21 · 선지에 「^{−}」 글자가 그대로 보이던 것)
 // 선지 그림(문제은행 새 꼴 「① ![설명](그림)」 → 서버에서 <img src="img/…" alt="…">) — 그림 태그는 그대로, 나머지 글만 바꾼다(2026-12-21)
 const chHTML = s => String(s || '').split(/(<img src="[^"<>]*" alt="[^"<>]*">)/).map((p, i) => i % 2 ? p.replace('<img ', '<img class="chimg" ') : chTXT(p)).join('');
@@ -262,7 +266,7 @@ function problem(id){
     ${inS ? sessBar(S, id) : frameHTML({title: UNAME(keyOf(q)), left: `${i + 1} / ${L.length}`, prev: prev && '#/문항/' + prev.id, next: next && '#/문항/' + next.id})}
     ${qheadHTML(id, inS ? i + 1 : '', q['출처'], q['배점'])}
     <div class="stem x">${q['문제']}</div>
-    <div class="choices">${chHeadHTML(chHead(q['문제']), true, true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>
+    <div class="choices">${chHeadHTML(chHead(q['문제']), false, true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>
     <div class="qfoot">${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문항</a>` : '<span></span>'}<span class="sp"></span><span class="qchk" id="check"></span>
       ${next ? `<a class="btn btn-p" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">결과 보기</a>` : ''}</div>
     <div class="after">
@@ -280,6 +284,8 @@ function problem(id){
   const src = saved || loadPick()[id] || {};
   if (src.out && !Array.isArray(src.out)) Object.assign(out, src.out);
   let outCorrect = saved ? !!saved.outCorrect : false;  // 정답을 한 번이라도 지웠는가(알렌 「오답→정답」)
+  // 고르기와 지우기는 하나만(원장 12/24): 고른 번호를 지우면 고르기가 풀리고, 지운 번호를 고르면 지우기가 풀린다
+  const strike1 = k => { if (out[k] === 'x') delete out[k]; else { out[k] = 'x'; if (k === q['정답']) outCorrect = true; if (sel === k) sel = 0; } };
   // 합답형(원장 10/28 확정): <보기>의 ㄱ·ㄴ·ㄷ 앞에 작은 [○][✕] 단추 — 맞으면 ○, 틀리면 ✕ 를 한 번만 누른다(같은 단추를 다시 누르면 지움).
   // 글자는 지우거나 흐리게 하지 않는다(문장을 여러 번 다시 읽어야 하므로) — 단추 색만 바뀐다.
   // 아래 선지는 저절로 고르거나 지우지 않는다 — 학생이 직접 골라야 실수(ㄴ,ㄷ 인데 ③을 고르는 것)를 줄이는 연습이 된다.
@@ -300,12 +306,13 @@ function problem(id){
   });
   view.classList.toggle('hapdap', bls.length > 0);
   if (!saved){ const p = loadPick()[id]; if (p){ sel = p.sel || 0; Object.entries(p.bogi || {}).forEach(([b, v]) => { if (v === 'o' || v === 'x') bogi[b] = v; }); } }
+  if (!saved && sel && out[sel] === 'x') delete out[sel];
   function paint(){
     const done = document.body.classList.contains('done');
     bls.forEach(d => { const v = bogi[d.dataset.b] || '', b = d.querySelector('.oxb'); b.className = 'oxb ' + v; b.textContent = v === 'x' ? '✕' : v === 'o' ? '○' : ''; });
     chs.forEach(b => {
       const k = +b.dataset.k;
-      const cx = b.querySelector('.cx'), v = out[k] || ''; cx.className = 'oxb cx ' + v; cx.textContent = v === 'x' ? '✕' : v === 'o' ? '○' : '';
+      const v = out[k] || '';   // 선지 앞 ○✕ 칸은 뺌(원장 12/24) — 번호 = 고르기 · 오른쪽 ✕ = 지우기
       b.classList.toggle('sel', k === sel); b.classList.toggle('struck', v === 'x');
       b.classList.toggle('correct', done && k === q['정답']);
       b.classList.toggle('mywrong', done && k === sel && sel !== q['정답']);
@@ -329,20 +336,18 @@ function problem(id){
     }
   }
   chs.forEach(b => b.addEventListener('contextmenu', ev => { ev.preventDefault(); if (ev.pointerType === 'touch' || b.dataset.lp || document.body.classList.contains('done')) return;   // PC 오른쪽 클릭 = 지우기(D-962)
-    const k = +b.dataset.k; if (out[k] === 'x') delete out[k]; else { out[k] = 'x'; if (k === q['정답']) outCorrect = true; } savePick(id, {sel, bogi, out}); paint(); }));
+    const k = +b.dataset.k; strike1(k); savePick(id, {sel, bogi, out}); paint(); }));
   chs.forEach(b => longPress(b, () => {   // 길게 누르면 선지에 줄(왼쪽 ✕ 칸과 같은 표시) — 다시 길게 누르면 풀림
     if (document.body.classList.contains('done')) return;
-    const k = +b.dataset.k; if (out[k] === 'x') delete out[k]; else { out[k] = 'x'; if (k === q['정답']) outCorrect = true; }
+    const k = +b.dataset.k; strike1(k);
     savePick(id, {sel, bogi, out}); paint();
   }));
   chs.forEach(b => b.onclick = e => {
     if (lpEat(b)) return;
     if (document.body.classList.contains('done')) return;
     const k = +b.dataset.k;
-    if (e.target.closest('.chx')){ if (out[k] === 'x') delete out[k]; else { out[k] = 'x'; if (k === q['정답']) outCorrect = true; } }   // 오른쪽 끝 ✕ = 바로 지우기 · 다시 누르면 풀림(D-962)
-    else if (e.target.closest('.cx')){   // ○ ↔ ✕ (처음 ○)
-      out[k] = out[k] === 'o' ? 'x' : 'o'; if (out[k] === 'x' && k === q['정답']) outCorrect = true;
-    } else sel = sel === k ? 0 : k;   // 고른 번호를 한 번 더 누르면 고르기를 푼다(원장 10/30)
+    if (e.target.closest('.chx')) strike1(k);   // 오른쪽 끝 ✕ = 바로 지우기 · 다시 누르면 풀림(D-962)
+    else { sel = sel === k ? 0 : k; if (sel === k) delete out[k]; }   // 고른 번호를 한 번 더 누르면 고르기를 푼다(원장 10/30)
     savePick(id, {sel, bogi, out});   // 고른 답은 바로 답안지에 보인다(정답 확인 전에도)
     paint();
     if (panelTab === '답안지' && document.body.classList.contains('panel-open')) openSheet();   // 열어 둔 답안지도 바로 고쳐 보임
@@ -368,7 +373,7 @@ let stack = [];
 // 시험 답안지의 한 문항 화면(#/시험/MP-…/답안지/3)도 문제 화면처럼 오른쪽 패널(개념 카드 · 메모 · 커뮤니티 · AI)을 쓴다
 function onExamItem(){ return /^#\/시험\/[^/]+\/답안지\/\d+$/.test(decodeURIComponent(location.hash)); }
 // 받은 시험을 푸는 화면(#/시험/MP-… · …/다시)도 문항 화면과 같은 아이콘 6개 · 오른쪽 창을 쓴다(원장 11/30 · 기주쌤 피드백)
-function onExamTake(){ return /^#\/시험\/[^/]+(\/다시)?$/.test(decodeURIComponent(location.hash)); }
+function onExamTake(){ return /^#\/(시험\/[^/]+(\/다시)?|시험지(\/.*)?)$/.test(decodeURIComponent(location.hash)); }
 function curQ(){ const h = decodeURIComponent(location.hash); return h.startsWith('#/문항/') ? h.slice('#/문항/'.length) : onExamItem() || onExamTake() ? window.scExamQ || null : null; }
 function srcOf(id){ return byId[id] ? byId[id]['출처'] : (window.scExamSrc || ''); }
 let panelTab = '', pendingTab = '';
@@ -380,12 +385,32 @@ function markIcons(){
 function panelHead(tab){
   panelTab = tab;
   const tabs = [['개념', '개념 카드', stack.length > 0], ['메모', '암기 메모', !!curQ()], ['필기', '필기 노트', INK_ON && !!curQ()], ['답안지', onExamItem() ? '내 답안지' : '답안지', true], ['커뮤니티', '커뮤니티', !!curQ()], ['AI', 'AI 질문', !!curQ()]];
-  return `<div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
+  return `<div class="phandle" id="phandle"></div><div class="ph"><div class="ptabs">${tabs.filter(t => t[2]).map(t => `<button data-t="${t[0]}" class="${tab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div>
     <span class="sp"></span><button class="ic shbtn" id="pmin" aria-label="접기" title="접기">▼</button><button class="ic shbtn" id="pmax" aria-label="크게" title="크게">⤢</button><button class="ic" id="px" aria-label="닫기">✕</button></div>`;
 }
 // 휴대폰 아래 판 높이(D-813): 접기(한 줄) · 반 · 크게 — 문제를 넘겨도 그대로. 태블릿 · PC(옆 창)에는 단추가 안 보임
 function sheetSet(st){ document.body.classList.toggle('sheet-min', st === 'min'); document.body.classList.toggle('sheet-max', st === 'max'); try { sessionStorage.setItem('sc.sheet', st); } catch(e){} }
+// 아래 판 손잡이: 끌면 높이가 바뀜 · 아주 내리면 접기, 끝까지 올리면 크게. 정한 높이는 앱을 닫을 때까지 그대로(원장 12/24)
+function sheetH(v){ if (v) document.documentElement.style.setProperty('--sh', v); }
+try { sheetH(sessionStorage.getItem('sc.sheetH')); } catch(e){}
+function wireHandle(){
+  const h = document.getElementById('phandle'); if (!h) return;
+  h.onpointerdown = e => { h.setPointerCapture(e.pointerId); const y0 = e.clientY, h0 = panel.offsetHeight, vh = innerHeight; let p = 0;
+    h.onpointermove = m => { const d = y0 - m.clientY; if (!p && Math.abs(d) < 6) return; p = Math.min(92, Math.max(8, (h0 + d) / vh * 100)); document.body.classList.remove('sheet-min', 'sheet-max'); sheetH(p.toFixed(1) + 'vh'); };
+    h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; if (!p) return;
+      const keep = p < 25 || p > 80 ? '50vh' : p.toFixed(1) + 'vh'; sheetH(keep); try { sessionStorage.setItem('sc.sheetH', keep); } catch(x){}
+      sheetSet(p < 25 ? 'min' : p > 80 ? 'max' : 'half'); }; };
+}
+// 글자판: 안드로이드는 화면이 줄고(viewport 설정), 아이폰은 줄지 않아 판을 글자판 위로 올림
+if (window.visualViewport){ const kb = () => { const v = visualViewport, el = document.activeElement, on = innerWidth < 900 && v.scale < 1.05 && document.body.classList.contains('panel-open') && !!el && panel.contains(el) && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName)) && v.height < 560;
+    const gap = on ? Math.max(0, Math.round(innerHeight - v.height - v.offsetTop)) : 0, r = document.documentElement.style;
+    document.body.classList.toggle('kb', on); r.setProperty('--kb', gap + 'px'); if (gap > 80) panel.style.height = Math.round(v.height / 2) + 'px'; else panel.style.height = ''; };
+  visualViewport.addEventListener('resize', kb); visualViewport.addEventListener('scroll', kb); document.addEventListener('focusin', kb); document.addEventListener('focusout', () => setTimeout(kb, 50)); }
+// 휴대폰에서 판을 처음 열거나 판을 연 채 다른 문항으로 갈 때: 문제가 아직 아래에 있으면 문제 머리를 위로 올려 보임(읽던 자리는 그대로)
+function panelUp(){ const c = document.body.classList; if (innerWidth >= 900 || !c.contains('panel-open') || c.contains('sheet-min')) return;
+  const q = document.querySelector('.bar2.qh'), t = q ? q.getBoundingClientRect().top : 0; if (t > 64) window.scrollBy(0, t - 64); }
 function wirePanel(){
+  panel.classList.toggle('pmemo', panelTab === '메모'); wireHandle();
   document.getElementById('px').onclick = closePanel;
   const pmin = document.getElementById('pmin'), pmax = document.getElementById('pmax');
   if (pmin) pmin.onclick = e => { e.stopPropagation(); sheetSet(document.body.classList.contains('sheet-min') ? 'half' : 'min'); };
@@ -394,7 +419,10 @@ function wirePanel(){
   const go = {'메모': () => openMemo(curQ()), '필기': () => openInk(curQ()), '답안지': () => (onExamItem() || onExamTake()) && window.scExamSheet ? window.scExamSheet() : openSheet(), '커뮤니티': () => openComm(curQ()), 'AI': () => openAI(curQ()), '개념': () => showConcept()};
   panel.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => go[b.dataset.t]());
   panel.scrollTop = 0;
+  const tb = panel.querySelector('.ptabs'), tn = tb && tb.querySelector('.on'); if (tn) tb.scrollLeft = Math.max(0, tn.offsetLeft - tb.offsetLeft - 24);
+  const was = document.body.classList.contains('panel-open');
   document.body.classList.add('panel-open');
+  if (!was) panelUp();
   markIcons();
 }
 function showConcept(){
@@ -515,6 +543,7 @@ function openMemo(id, force){
   document.getElementById('fcBtn').onmousedown = e => { e.preventDefault(); run('foreColor', fc); };
   panel.querySelectorAll('.caret').forEach(b => b.onmousedown = e => {
     e.preventDefault(); const p = document.getElementById('pal-' + b.dataset.open); const open = p.classList.contains('on');
+    panel.style.setProperty('--palY', Math.round(p.parentElement.getBoundingClientRect().bottom + 4) + 'px');
     panel.querySelectorAll('.pal').forEach(x => x.classList.remove('on')); p.classList.toggle('on', !open); });
   panel.querySelectorAll('[data-hi]').forEach(b => b.onmousedown = e => {
     e.preventDefault(); const v = b.dataset.hi; if (v !== 'transparent'){ hi = v; document.getElementById('hiBar').style.background = v; }
@@ -1555,6 +1584,8 @@ function showProblem(id){
 }
 let firstRoute = true;
 let lastHash = location.hash, lastKind = '', lastExam = false;
+// 찾기 칸에 치는 글을 주소에 담아 둠 — 문제를 보고 ← 로 돌아오면 찾던 목록 그대로
+window.scFindHash = u => { history.replaceState(null, '', u); lastHash = location.hash; };
 function route(){
   // 앱을 처음 열면 마지막에 풀던 문항부터(U8) — 홈 주소로 열었을 때만. 시험은 시험 목록의 [이어 풀기]
   if (firstRoute){ firstRoute = false; const h0 = decodeURIComponent(location.hash.slice(1) || '/'); let last = null; try { last = localStorage.getItem('sc.last'); } catch(e){}
@@ -1596,6 +1627,7 @@ function route(){
     else if (kind === '오답노트') noteV(arg);
     else if (kind === '내시험지') histV();
     else if (kind === '물화생') location.replace('#/과목/PH2');   // ⑭ 3 × 3 주소로 들어오면 물리로(⑮ 되돌림)
+    else if (kind === '찾기' && window.scFindV){ crumbSet('문제 찾기', '#/찾기/'); window.scFindV(h.slice('/찾기/'.length)); }
     else if (kind === '도구') toolV();
     else if (kind === '마이') myV(arg);
     else if (kind === '테스트') testV(arg);
@@ -1604,7 +1636,7 @@ function route(){
   } catch (err) {
     view.innerHTML = `<h1>화면을 그리지 못했습니다</h1><p class="sub">이 화면을 찍어 원장님께 보내 주세요.</p><pre style="white-space:pre-wrap;font-size:13px;background:var(--soft);padding:12px;border-radius:8px">${esc(h)}\n${esc(err && (err.stack || err.message) || err)}\n${esc(navigator.userAgent)}</pre>`;
   }
-  window.scrollTo(0, 0);
+  window.scrollTo(0, 0); panelUp();
   // 새 시험 숫자 = 과목 이름 옆(물리 칸은 같은 갈래 과목 시험을 모두 셈)
   examCount().then(l => document.querySelectorAll('.side [data-sb]').forEach(b => { const c = b.dataset.sb, g = (SUBJ[c] || {}).group;
     const n = l.filter(s => (s.subjects || []).some(x => x === c || (c !== 'IS1' && g && (SUBJ[x] || {}).group === g && x !== 'IS1'))).length; b.textContent = n || ''; }));
@@ -1614,7 +1646,7 @@ function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab
 // 시험 푸는 화면에서 문항을 넘길 때(주소는 그대로): 열어 둔 창을 새 문항으로 다시 그린다
 function refreshPanel(id, sheet){ if (!document.body.classList.contains('panel-open')) return;
   ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[panelTab]?.(); }
-window.scUI = { reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
+window.scUI = { panelUp, reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
   toolsHTML, qheadHTML, frameHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };
 // 아이패드 듀얼 모드(Split View)에서 창 폭을 바꾸면 홈 화면 앱이 옛 폭을 기억한 채 확대돼 오른쪽이 잘린다(원장 11/30 · 기주쌤 사진).

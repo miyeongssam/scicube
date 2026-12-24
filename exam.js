@@ -265,7 +265,8 @@
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
           <span class="exnote">${cur + 1} / ${x.items.length}</span>
           ${last ? `<button class="btn btn-p" id="exGo2">${goWord()}</button>` : '<button class="btn btn-p" id="exNext">다음 문항 ›</button>'}</div>`;
-      const strikeT = c => { const k = +c.dataset.k, l = new Set(strike[q.id] || []); l.has(k) ? l.delete(k) : l.add(k); strike[q.id] = [...l]; putJ(xkey, strike);
+      const strikeT = c => { if (TU && TU.res(q.id)) return; const k = +c.dataset.k, l = new Set(strike[q.id] || []); l.has(k) ? l.delete(k) : l.add(k); strike[q.id] = [...l]; putJ(xkey, strike);
+        if (l.has(k) && ans[q.id] === k){ delete ans[q.id]; cfg.saveAns(ans); c.classList.remove('sel'); paintBar(); sheetSync(); paintT(); }   // 고른 번호를 지우면 고르기가 풀림(원장 12/24)
         c.classList.toggle('struck', l.has(k)); };
       // 선지 지우기(원장 12/21 시안 가 · D-962): 오른쪽 끝 ✕ 한 번 누르면 줄 · 다시 누르면 풀림, PC 오른쪽 클릭 · 길게 누르기도 같음
       P.querySelectorAll('.ch').forEach(c => { window.scUI && window.scUI.longPress(c, () => strikeT(c)); c.addEventListener('contextmenu', ev => { ev.preventDefault(); if (ev.pointerType !== 'touch' && !c.dataset.lp) strikeT(c); }); });
@@ -274,7 +275,7 @@
         if (window.scUI && window.scUI.lpEat(c)) return;
         if (TU && TU.res(q.id)) return;   // 정답을 확인한 문항은 답을 바꾸지 않음
         const k = +c.dataset.k;
-        if (ans[q.id] === k) delete ans[q.id]; else ans[q.id] = k;
+        if (ans[q.id] === k) delete ans[q.id]; else { ans[q.id] = k; if (c.classList.contains('struck')) strikeT(c); }
         cfg.saveAns(ans);
         P.querySelectorAll('.ch').forEach(d => d.classList.toggle('sel', ans[q.id] === +d.dataset.k));
         paintBar(); sheetSync(); paintT();
@@ -308,7 +309,7 @@
         paintB();
       });
       // 아이콘 6개(북마크 · ? · 메모 · 답안지 · 커뮤니티 · AI) — 단원별 풀기와 같은 부품 · 같은 동작(원장 11/30)
-      if (U){ U.wireItem(q.id, sheetOpen); U.refreshPanel(q.id, sheetOpen); }
+      if (U){ window.scExamSheet = sheetOpen; U.wireItem(q.id, sheetOpen); U.refreshPanel(q.id, sheetOpen); }
       const pv = document.getElementById('exPrev'), nx = document.getElementById('exNext'), g2 = document.getElementById('exGo2');
       if (pv) pv.onclick = () => show(cur - 1);
       if (nx) nx.onclick = () => show(cur + 1);
@@ -320,7 +321,7 @@
       document.getElementById('exTX').disabled = last;
       paintBar();
       if (window.scImg) window.scImg.size(P);
-      window.scrollTo(0, 0);
+      window.scrollTo(0, 0); if (U && U.panelUp) U.panelUp();
     };
     // 답안지 창(✓): 번호마다 ①~⑤ — 칠하면 그 문항 답이 바로 바뀐다 · 번호를 누르면 그 문항으로 · 맨 위 [제출하기]
     // 받은 시험은 정답이 제출한 뒤에만 오므로 여기서는 고른 답만 보인다(D-457)
@@ -335,7 +336,7 @@
         row.querySelector('.sn').onclick = () => show(i);
         row.querySelectorAll('.dot').forEach((d, k) => d.onclick = () => {
           if (TU && TU.res(q.id)) return;
-          if (ans[q.id] === k + 1) delete ans[q.id]; else ans[q.id] = k + 1;
+          if (ans[q.id] === k + 1) delete ans[q.id]; else { ans[q.id] = k + 1; if ((strike[q.id] || []).includes(k + 1)){ strike[q.id] = strike[q.id].filter(v => v !== k + 1); putJ(xkey, strike); if (i === cur) P.querySelectorAll('.ch').forEach(c => +c.dataset.k === k + 1 && c.classList.remove('struck')); } }
           cfg.saveAns(ans); paintBar(); sheetOpen();
           if (i === cur) P.querySelectorAll('.ch').forEach(c => c.classList.toggle('sel', ans[q.id] === +c.dataset.k));
         });

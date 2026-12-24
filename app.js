@@ -252,7 +252,8 @@ function problem(id){
     return;
   }
   try { localStorage.setItem('sc.last', id); } catch(e){}
-  const saved = loadRes()[id];
+  // 다시 보기는 그 시험지에 적힌 답으로(원장 12/24) — 전에는 기기에 남은 답만 봐서, 다시 풀거나 다른 기기에서 연 시험지는 고른 답 · 해설이 안 보였다. 안 고른 문항도 정답 · 해설이 보인다
+  const saved = inS && S.review ? (a => { const r = loadRes()[id]; return {sel: a.sel || 0, ok: !!a.ok, out: {}, bogi: r && r.sel === a.sel ? r.bogi || {} : {}}; })(((loadTests().find(x => x.id === S.tid) || {}).ans || {})[id] || {}) : loadRes()[id];
   let sel = saved ? saved.sel : 0;
   let t0 = Date.now();   // 나의 풀이 시간: 문제를 연 때부터 「정답 확인」까지 — [다시 풀기]를 누르면 다시 잰다(검토 L5)
   document.body.classList.toggle('done', !!saved);

@@ -7,24 +7,53 @@ const UNIT_ORDER = ['자연선택과진화', '생물다양성과보전'];
 const gate = document.getElementById('gate');
 const layout = document.querySelector('.layout');
 
-// 그림 미리 받기 · 크기 기억(2026-11-20, 학원앱_UI원칙 9장) — 문항을 넘길 때 그림이 늦게 끼어들어 선지가 밀리지 않게
-// warm(html): 그 글 속 그림을 미리 받아 둔다(받은 그림은 sw.js가 기기에 담아 둠). ready(html, ms): 그 그림이 다 오거나 ms가 지나면 끝.
+// 그림(2026-12-24 다시 짬 · 다른 앱 기본값대로 — 보는 것만 그때 받고 다음 것을 조금 미리 받기)
+// 그림은 비공개 저장소라 하루짜리 임시 주소가 있어야 열린다. 전에는 앱을 열 때 모든 그림의 주소를 받아 localStorage(약 5MB)에 적었다
+//  → 그림이 11,000장을 넘으면 넘쳐서, 이제 화면에 나온 그림 · 앞뒤 문항 그림의 주소만 그때 받고 기기에 적지 않는다(받은 그림 자체는 sw.js가 담음).
+// 글 속 그림은 「빈 그림#그림이름」(ph)으로 두었다가, 화면에 들어오는 순간 아래 지킴이가 진짜 주소로 바꾼다 — 화면 코드(app.js · exam.js)는 그대로.
+// warm(html): 그 글 속 그림을 미리 받아 둔다. ready(html, ms): 그 그림이 다 오거나 ms가 지나면 끝.
 // size(root): 크기를 아는 그림에 width · height를 적어 오기 전에도 자리를 잡는다.
 window.scImg = (() => {
-  const dim = {}, wait = {};
+  const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7#', DAY = 24 * 3600;
+  const dim = {}, wait = {}, url = {}, ask = {};
+  try { localStorage.removeItem('sc.imgurl'); } catch (e) {}   // 옛 주소 묶음(약 4MB)을 비운다
+  const ph = k => BLANK + encodeURIComponent(k);
+  const isPh = s => String(s || '').startsWith(BLANK);
+  // 그림 이름 — 빈 그림(ph)과 임시 주소(시험 화면이 받은 것도) 어느 쪽에서든 같은 이름이 나온다
+  const keyOf = s => { s = String(s || ''); if (isPh(s)) return decodeURIComponent(s.slice(BLANK.length));
+    const m = s.match(/\/question-images\/([^?"]+)/); return m ? decodeURIComponent(m[1]) : s; };
+  // 임시 주소 받기: 같은 순간에 찾는 그림은 한 번에 묶어(200개까지) 묻는다.
+  // 없는 그림이 하나라도 있으면 묶음 전체가 거절되므로 반씩 나눠 다시 묻는다(2026-11-30)
+  let line = [], timer = null;
+  const sign = async part => {
+    const { data, error } = await sb.storage.from('question-images').createSignedUrls(part, DAY).catch(e => ({ error: e }));
+    if (!error && data) { const until = Date.now() + (DAY - 1800) * 1000; data.forEach(d => { if (d.signedUrl) url[d.path] = { u: d.signedUrl, until }; }); return; }
+    if (part.length > 1) { const h = part.length >> 1; await Promise.all([sign(part.slice(0, h)), sign(part.slice(h))]); }
+  };
+  const flush = () => { timer = null; const l = line; line = [];
+    for (let i = 0; i < l.length; i += 200) { const p = l.slice(i, i + 200); sign(p.map(x => x.k)).then(() => p.forEach(x => { delete ask[x.k]; x.res(known(x.k)); })); } };
+  const known = k => url[k] && url[k].until > Date.now() ? url[k].u : '';
+  const urlOf = k => known(k) ? Promise.resolve(known(k)) : ask[k] || (ask[k] = new Promise(res => { line.push({ k, res }); if (!timer) timer = setTimeout(flush, 10); }));
   const srcs = html => [...String(html || '').matchAll(/<img[^>]+src="([^"]+)"/g)].map(m => m[1].replace(/&amp;/g, '&')).filter(Boolean);
-  const one = src => wait[src] || (wait[src] = new Promise(res => {
-    const im = new Image(); im.decoding = 'async';
-    im.onload = () => { dim[src] = [im.naturalWidth, im.naturalHeight]; res(); };
-    im.onerror = () => { delete wait[src]; res(); };
-    im.src = src;
-  }));
+  const one = src => { const k = keyOf(src);
+    return wait[k] || (wait[k] = (isPh(src) ? urlOf(k) : Promise.resolve(src)).then(u => new Promise(res => {
+      if (!u) { delete wait[k]; return res(); }
+      const im = new Image(); im.decoding = 'async';
+      im.onload = () => { dim[k] = [im.naturalWidth, im.naturalHeight]; res(); };
+      im.onerror = () => { delete wait[k]; delete url[k]; res(); };
+      im.src = u;
+    }))); };
   const warm = html => srcs(html).forEach(one);
   const ready = (html, ms = 1500) => Promise.race([Promise.all(srcs(html).map(one)), new Promise(r => setTimeout(r, ms))]);
   const size = root => (root || document).querySelectorAll('img').forEach(i => {
-    const d = dim[i.getAttribute('src')]; if (d && !i.getAttribute('width')) { i.setAttribute('width', d[0]); i.setAttribute('height', d[1]); }
+    const d = dim[keyOf(i.getAttribute('src'))]; if (d && !i.getAttribute('width')) { i.setAttribute('width', d[0]); i.setAttribute('height', d[1]); }
   });
-  return { warm, ready, size };
+  // 지킴이: 화면에 들어온 빈 그림을 진짜 주소로. 주소를 이미 알면 그 자리에서(화면에 그리기 전에) 바꾼다
+  const fill = im => { const s = im.getAttribute('src'); if (!isPh(s)) return; const k = keyOf(s), u = known(k);
+    if (u) im.src = u; else urlOf(k).then(v => { if (v && im.getAttribute('src') === s) im.src = v; }); };
+  new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.nodeType !== 1) return;
+    if (n.tagName === 'IMG') fill(n); else n.querySelectorAll('img').forEach(fill); }))).observe(document.documentElement, { childList: true, subtree: true });
+  return { warm, ready, size, ph };
 })();
 
 function showGate(html) { layout.style.display = 'none'; gate.style.display = 'block'; gate.innerHTML = `<div class="gatebox"><div class="gatelogo">사이큐브</div>${html}</div>`; }
@@ -80,30 +109,8 @@ async function loadData() {
     fetchAll('questions', '*'), fetchAll('concepts', '*'),
     fetchAll('question_concepts', 'question_id,concept,role,label'), fetchAll('concept_links', 'concept,label,target')]);
   const live = qs.filter(q => q.status === 'live');
-  // 그림: 비공개 저장소 → 잠깐 쓰는 주소로 바꾼다
-  const htmls = live.flatMap(q => [q.stem_html, q.explain_html, q.bogi_html, q.more_html, ...(q.choices || [])]).concat(cs.flatMap(c => c.sections.map(s => s.html)));
-  const keys = [...new Set(htmls.flatMap(h => [...h.matchAll(/src="img\/([^"]+)"/g)].map(m => m[1])))];
-  // 임시 주소(24시간)는 기기에 적어 두고 다시 쓴다 — 앱을 열 때마다 주소가 바뀌면 같은 그림도 다시 받기 때문(2026-11-20)
-  const UK = 'sc.imgurl', now = Date.now();
-  let saved = {}; try { saved = JSON.parse(localStorage.getItem(UK) || '{}'); } catch (e) {}
-  const urls = {};
-  if (saved.until > now + 2 * 3600e3) keys.forEach(k => { if (saved.u && saved.u[k]) urls[k] = saved.u[k]; });
-  const need = keys.filter(k => !urls[k]);
-  if (need.length) {
-    // 2026-11-30: 한 번에 다 서명하면 저장소에 아직 없는 그림 하나 때문에 묶음 전체가 400으로 거절되어 앱이 안 열렸다
-    // → 200개씩 서명하고, 거절된 묶음은 반씩 나눠 다시 — 없는 그림만 빈칸으로 남고 문제는 늘 열린다
-    const B = sb.storage.from('question-images'), DAY = 60 * 60 * 24;
-    const sign = async part => {
-      const { data, error } = await B.createSignedUrls(part, DAY);
-      if (!error && data) { data.forEach(d => { if (d.signedUrl) urls[d.path] = d.signedUrl; }); return; }
-      if (part.length > 1) { const h = part.length >> 1; await Promise.all([sign(part.slice(0, h)), sign(part.slice(h))]); }
-    };
-    const jobs = [];
-    for (let i = 0; i < need.length; i += 200) jobs.push(sign(need.slice(i, i + 200)));
-    await Promise.all(jobs);
-    try { localStorage.setItem(UK, JSON.stringify({ until: now + 24 * 3600e3, u: urls })); } catch (e) {}
-  }
-  const fix = h => h.replace(/src="img\/([^"]+)"/g, (m, k) => `src="${urls[k] || ''}"`);
+  // 그림 이름을 「빈 그림#이름」으로 — 진짜 주소는 화면에 나올 때 scImg가 받는다(위)
+  const fix = h => h.replace(/src="img\/([^"]+)"/g, (m, k) => `src="${window.scImg.ph(k)}"`);
   const rank = u => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? 99 : i; };
   live.sort((a, b) => rank(a.unit) - rank(b.unit) || a.sort_order - b.sort_order);
   const byQ = {};
@@ -197,7 +204,7 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=65';
+  s.src = 'app.js?v=66';
   window.scIsAdmin = isAdmin;
   document.body.appendChild(s);
   const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');

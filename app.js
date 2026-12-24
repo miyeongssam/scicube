@@ -1512,12 +1512,12 @@ function showProblem(id){
   if (!q || !I) return problem(id);
   let drawn = false;
   const sk = setTimeout(() => { if (!drawn) view.innerHTML = '<div class="skel"></div>'; }, 120);
-  I.ready(q['문제']).then(() => {
+  I.ready(q['문제'] + q['선지'].join('')).then(() => {
     clearTimeout(sk); if (location.hash !== h) return; drawn = true;
     try { problem(id); } catch (err) { view.innerHTML = `<h1>화면을 그리지 못했습니다</h1><pre style="white-space:pre-wrap;font-size:13px">${esc(String(err && (err.stack || err.message) || err))}</pre>`; return; }
     I.size(view);
     I.warm([q['해설'], q['보기해설'], q['더']].join(''));
-    view.querySelectorAll('a[href^="#/문항/"]').forEach(a => { const n = byId[decodeURIComponent(a.getAttribute('href')).slice('#/문항/'.length)]; if (n) I.warm(n['문제']); });
+    view.querySelectorAll('a[href^="#/문항/"]').forEach(a => { const n = byId[decodeURIComponent(a.getAttribute('href')).slice('#/문항/'.length)]; if (n) I.warm(n['문제'] + n['선지'].join('')); });
   });
 }
 let firstRoute = true;
@@ -1598,5 +1598,4 @@ window.scUI = { reopenPending, refreshPanel, penRow, closePanel, ICON, longPress
 })();
 window.addEventListener('hashchange', route);
 route();
-// 앱을 열고 3초 뒤 모든 문항 그림을 천천히 받아 둔다(그림 90여 장 · 약 2MB, 한 번 받으면 sw.js가 기기에 담음)
-setTimeout(() => { if (window.scImg) Q.forEach(q => window.scImg.warm(q['문제'])); }, 3000);
+// 모든 문항 그림을 미리 받던 줄은 뺌(그림 90장 때 것 — 2026-12-24 8,800장) — 앞뒤 문항 그림만 미리 받는다(showProblem)

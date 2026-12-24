@@ -167,8 +167,22 @@ function toolsHTML(id){
     <button class="ic" id="aiBtn" title="AI에게 물어보기">${ICON.ai}</button></span>`;
 }
 // 문항 머리 줄(원장 12/07 시안 ⑲ · ⑳ 「나」): 「실험 · 그림 · 대화」 꼬리표 없음 · 출처(+배점)는 한 줄 다 쓰고 · 아이콘 여섯 개는 늘 바로 아랫줄 오른쪽 끝(오른손 · 문항마다 같은 자리)
-function qheadHTML(id, bold, sub, pts){
-  return `<div class="bar2 qh"><div class="qsrc">${esc(bold || '')}${sub ? ` <span class="sb">${esc(sub)}</span>` : ''}${pts ? ` <span class="pt">${esc(pts)}점</span>` : ''}</div><div class="qtl">${toolsHTML(id)}</div></div>`;
+// 출처 한 줄(원장 12/24): 「1번 (2013.09 고3 CHE1-18)」 — 시행 연도.월 학년 과목-번호. 푸는 중 · 정답 확인 뒤 · 다시 보기 · 오답 노트 · 학원 시험 모두 이 부품 하나
+const SRC_EN = {'물리학': 'PHY', '화학': 'CHE', '생명과학': 'BIO', '지구과학': 'EAR', '통합과학': 'SCI'};
+function srcCode(s){
+  const m = String(s || '').match(/^(\d{4})년 (\d{1,2})월 (고\d) (물리학|화학|생명과학|지구과학|통합과학)(Ⅰ|Ⅱ)? .*?(\d+)번$/);
+  return m ? `(${m[1]}.${m[2].padStart(2, '0')} ${m[3]} ${SRC_EN[m[4]]}${m[5] === 'Ⅰ' ? 1 : m[5] === 'Ⅱ' ? 2 : ''}-${m[6].padStart(2, '0')})` : String(s || '');
+}
+function qheadHTML(id, no, src, pts){
+  return `<div class="bar2 qh"><div class="qsrc">${no ? esc(no) + '번 ' : ''}${src ? `<span class="qs">${esc(srcCode(src))}</span>` : ''}${pts ? ` <span class="pt">${esc(pts)}점</span>` : ''}</div><div class="qtl">${toolsHTML(id)}</div></div>`;
+}
+// 다시 보기 위 줄(원장 12/24 「모든 테스트는 같은 꼴」): 푸는 화면(exam.js run)과 같은 번호 칸 · 이전 · 다음 · 오른쪽 파란 단추
+// o = {title, left, nums: [{no, href, cls}], prev, next, go: [글, 주소]}
+function frameHTML(o){
+  const b = (href, t) => href ? `<a class="btn btn-s" href="${href}">${t}</a>` : `<button class="btn btn-s" disabled>${t}</button>`;
+  return `<h1>${esc(o.title)}</h1><div class="exhead">${o.left ? `<span class="exnote">${esc(o.left)}</span>` : ''}
+    <div class="exbar">${o.nums ? `<div class="exomr">${o.nums.map(n => `<a href="${n.href}" class="${n.cls}">${n.no}</a>`).join('')}</div>` : ''}
+      <span class="exnav">${b(o.prev, '‹ 이전')}${b(o.next, '다음 ›')}${o.go ? `<a class="btn btn-p" href="${o.go[1]}">${o.go[0]}</a>` : ''}</span></div></div>`;
 }
 function resultHTML(ok, extra){ return `<div class="result ${ok ? 'ok' : 'bad'}" id="result">${ok ? '정답입니다.' : '오답입니다.'}${extra || ''}</div>`; }
 // 통계 상자: 정답률 · 누적 풀이 · 평균 / 나의 풀이 시간 · 내가 푼 횟수 (서버 question_stats)
@@ -179,6 +193,18 @@ function statInner(id, secs, times){
 function fillStats(id){
   setTimeout(() => window.scSync.stats(id).then(s => { if (!s || !document.getElementById('stR')) return;
     document.getElementById('stR').textContent = s.rate == null ? '—' : s.rate + '%'; document.getElementById('stN').textContent = s.count + '번'; document.getElementById('stS').textContent = s.seconds == null ? '—' : s.seconds + '초'; }), 300);
+}
+// 정답입니다/오답입니다 옆: 찍어서 맞힘 · 다시 볼 때 쉬움/보통/어려움 — 문항 화면과 시험지 화면이 같이 쓴다
+function chipsHTML(id, ok){
+  if (!ok) return '';   // 「왜 틀렸나요?」 없앰 — 오답 노트 까닭 칸과 함께(원장 12/08 「너무 복잡해」) · 「찍어서 맞힘」은 빠지는 규칙(D-489)에 쓰여 남김
+  const la = lastAttempt(id) || {}, chip = (attr, val, on) => `<button class="chip ${on ? 'on' : ''}" data-${attr}="${val}">${val === '1' ? '찍어서 맞힘' : val}</button>`;
+  return `<div class="why">${chip('guess', '1', la['찍음'])}<span class="sub">다시 볼 때</span>${['쉬움', '보통', '어려움'].map(w => chip('ease', w, la['쉬움'] === w)).join('')}</div>`;
+}
+function wireChips(root, id, redraw){
+  const la = lastAttempt(id) || {};
+  root.querySelectorAll('[data-ease]').forEach(b => b.onclick = () => { markLast(id, {쉬움: la['쉬움'] === b.dataset.ease ? '' : b.dataset.ease}); redraw(); });
+  root.querySelectorAll('[data-guess]').forEach(b => b.onclick = () => { const on = !la['찍음']; markLast(id, {찍음: on});
+    const u = loadSet('sc.unsure'); on ? u.add(id) : u.delete(id); saveSet('sc.unsure', u); const ub = document.getElementById('unsureBtn'); if (ub) ub.classList.toggle('on', on); redraw(); });
 }
 function tailHTML(id){
   const q = byId[id], refs = q && q['참고'] || [];
@@ -212,14 +238,14 @@ function problem(id){
   // 풀기 묶음(단원별 · 오답노트 · 오늘의 문항) 안의 문항이면 그 차례로 넘긴다. 묶음 밖이면 같은 소단원 안에서만(검토 L7)
   const S = sess(), inS = !!(S && S.ids.includes(id)), L = inS ? S.ids.map(x => byId[x]).filter(Boolean) : Q.filter(x => keyOf(x) === keyOf(q));
   if (inS && !S.review && !S.one){ location.replace('#/시험지/' + S.ids.indexOf(id)); return; }
-  const one = inS && S.one, nx1 = one ? (S.next || []).find(x => byId[x]) : null;   // 오답 노트 한 문제(시안 ⑯)
+  if (inS && S.one && !lockedIds().has(id)) return runOne(id);   // 오답 노트 한 문제도 시험지 화면 하나로(원장 12/24)
   const i = L.indexOf(q), prev = L[i - 1], next = L[i + 1];
   const subj = keyOf(q).split(':')[0];   // 「단원 목록」은 그 문항의 과목으로(검토 L8)
   // 받은 시험(아직 안 낸 것)에 든 문항은 시험을 낸 뒤에 연습으로 연다 — 정답이 미리 보이지 않게(검토 L1)
   if (lockedIds().has(id)){
     if (pendingTab){ pendingTab = ''; closePanel(); }
     document.body.classList.remove('done'); crumbSet(...qMenu(q, S, inS));
-    view.innerHTML = `${inS ? sessBar(S, id) : `<div class="bar1"><h1>${esc(UNAME(keyOf(q)))}</h1></div>`}
+    view.innerHTML = `${inS ? sessBar(S, id) : `<h1>${esc(UNAME(keyOf(q)))}</h1>`}
       <div class="card" style="margin-top:16px"><b>학원 모의평가에 들어 있는 문항입니다</b><div class="sub">시험을 낸 뒤에 여기서 풀 수 있어요. <a href="#/시험">학원 모의평가</a></div></div>
       <div class="check" style="justify-content:space-between;margin-top:24px">${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문제</a>` : '<span></span>'}${next ? `<a class="btn btn-s" href="#/문항/${next.id}">다음 문제 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">끝내기 ›</a>` : '<span></span>'}</div>`;
     if (inS) wireSess(S);
@@ -232,24 +258,21 @@ function problem(id){
   document.body.classList.toggle('done', !!saved);
   const rel = q['관련'].map(r => `<a class="lk" href="#/개념/${esc(r['카드'])}">${esc(r['말'])}</a>`).join(' · ');
   view.innerHTML = `
-    ${one ? `<div class="bar1"><h1>${esc(UNAME(keyOf(q)))}</h1></div>` : inS ? sessBar(S, id) : `<div class="bar1"><h1>${esc(UNAME(keyOf(q)))}</h1>
-      <div class="nav"><a class="ic" ${prev ? `href="#/문항/${prev.id}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${L.length}</span>
-        <a class="ic" ${next ? `href="#/문항/${next.id}"` : 'style="color:var(--line)"'}>›</a></div></div>`}
-    ${qheadHTML(id, q['출처'], '', q['배점'])}
+    ${inS ? sessBar(S, id) : frameHTML({title: UNAME(keyOf(q)), left: `${i + 1} / ${L.length}`, prev: prev && '#/문항/' + prev.id, next: next && '#/문항/' + next.id})}
+    ${qheadHTML(id, inS ? i + 1 : '', q['출처'], q['배점'])}
     <div class="stem x">${q['문제']}</div>
     <div class="choices">${chHeadHTML(chHead(q['문제']), true, true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><button class="oxb cx"></button><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>
     <div class="qfoot">${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문항</a>` : '<span></span>'}<span class="sp"></span><span class="qchk" id="check"></span>
-      ${one ? '' : next ? `<a class="btn btn-p" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">${S.review ? '답안지로' : S.tutor ? '결과 보기' : '채점하기'}</a>` : ''}</div>
+      ${next ? `<a class="btn btn-p" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">결과 보기</a>` : ''}</div>
     <div class="after">
       <div class="result" id="result"></div>
       <div class="stat" id="stat"></div>
       ${solHTML({explain: q['해설'], bogi: q['보기해설'], more: q['더'], rel})}
       ${tailHTML(id)}
-      ${one ? `<div class="check" style="justify-content:flex-start;gap:8px;margin-top:32px">${nx1 ? '<a class="btn btn-p" href="javascript:void 0" id="oneNext">다음 틀린 문제 ›</a>' : ''}<a class="btn btn-s" href="#/오답노트">오답 노트로</a></div>` : `<div class="check" style="justify-content:space-between;margin-top:32px">
+      <div class="check" style="justify-content:space-between;margin-top:32px">
         ${prev ? `<a class="btn btn-s" href="#/문항/${prev.id}">‹ 이전 문항</a>` : '<span></span>'}
-        ${next ? `<a class="btn btn-s" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">${S.review ? '답안지로' : S.tutor ? '결과 보기' : '채점하기'}</a>` : '<span></span>'}</div>`}
+        ${next ? `<a class="btn btn-s" href="#/문항/${next.id}">다음 문항 ›</a>` : inS ? `<a class="btn btn-p" href="#/풀기/끝">결과 보기</a>` : '<span></span>'}</div>
     </div>`;
-  const on1 = document.getElementById('oneNext'); if (on1) on1.onclick = () => { const rest = (S.next || []).filter(x => byId[x]); oneStart(rest[0], rest.slice(1)); };
   wireJump(view);
   const chs = [...view.querySelectorAll('.ch')], check = document.getElementById('check');
   const out = {};   // ①~⑤만 있는 문제: 선지별 ○ / ✕ 표시 {3: 'x'}
@@ -289,17 +312,9 @@ function problem(id){
     if (done){
       const ok = sel === q['정답'];
       document.getElementById('result').className = 'result ' + (ok ? 'ok' : 'bad');
-      const la = lastAttempt(id) || {};
-      const chip = (attr, val, on) => `<button class="chip ${on ? 'on' : ''}" data-${attr}="${val}">${val === '1' ? '찍어서 맞힘' : val}</button>`;
-      const left1 = one ? (wrongIds(solveLog()).includes(id) ? (ok ? '<span class="sub" style="margin-left:8px">한 번 더 맞히면 오답 노트에서 빠져요</span>' : '') : '<span class="sub" style="margin-left:8px">오답 노트에서 빠졌어요</span>') : '';
-      document.getElementById('result').innerHTML = (ok ? '정답입니다.' : '오답입니다.') + left1 +
-        (ok && outCorrect ? '<span class="tag" title="처음에 오답이라고 지웠던 선지가 정답이었습니다">지웠던 선지 → 정답</span>' : '') +
-        (ok ? `<div class="why">${chip('guess', '1', la['찍음'])}<span class="sub">다시 볼 때</span>${['쉬움', '보통', '어려움'].map(w => chip('ease', w, la['쉬움'] === w)).join('')}</div>`
-            : '');   // 「왜 틀렸나요?」 없앰 — 오답 노트 까닭 칸과 함께(원장 12/08 「너무 복잡해」) · 「찍어서 맞힘」은 빠지는 규칙(D-489)에 쓰여 남김
-      document.querySelectorAll('#result [data-why]').forEach(b => b.onclick = () => { markLast(id, {까닭: la['까닭'] === b.dataset.why ? '' : b.dataset.why}); paint(); });
-      document.querySelectorAll('#result [data-ease]').forEach(b => b.onclick = () => { markLast(id, {쉬움: la['쉬움'] === b.dataset.ease ? '' : b.dataset.ease}); paint(); });
-      document.querySelectorAll('#result [data-guess]').forEach(b => b.onclick = () => { const on = !la['찍음']; markLast(id, {찍음: on});
-        const u = loadSet('sc.unsure'); on ? u.add(id) : u.delete(id); saveSet('sc.unsure', u); const ub = document.getElementById('unsureBtn'); if (ub) ub.classList.toggle('on', on); paint(); });
+      document.getElementById('result').innerHTML = (ok ? '정답입니다.' : '오답입니다.') +
+        (ok && outCorrect ? '<span class="tag" title="처음에 오답이라고 지웠던 선지가 정답이었습니다">지웠던 선지 → 정답</span>' : '') + chipsHTML(id, ok);
+      wireChips(document.getElementById('result'), id, paint);
       const mine = loadAttempts().filter(a => a['문항'] === id), last = loadRes()[id] || {};
       document.getElementById('stat').innerHTML = statInner(id, last.secs, mine.length);
       fillStats(id);
@@ -828,12 +843,11 @@ window.scFrom = fb => { let f = null; try { f = sessionStorage.getItem('sc.from'
 window.scLeave = fb => { location.hash = window.scFrom(fb).h; setTimeout(() => snack('멈췄어요 · 내 시험지에서 이어 풀 수 있어요'), 60); };
 function sesBack(){ saveSess(null); window.scLeave('#/내시험지'); }
 function sesLeft(S){ const now = Date.now(); return Math.round(S.mins * 60 - (now - S.t0 - S.paused - (S.pAt ? now - S.pAt : 0)) / 1000); }
-function sessBar(S, id){
-  const i = S.ids.indexOf(id), n = S.ids.length, prev = S.ids[i - 1], next = S.ids[i + 1];
-  return `<div class="bar1"><h1>${esc(S.title)}</h1>
-    <div class="nav">${S.mins ? '<span class="extime" id="sesT"></span>' : ''}${S.review || S.one ? '' : '<button class="btn btn-s" id="sesP">⏸ 멈춤</button>'}
-      <a class="ic" ${prev ? `href="#/문항/${prev}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${n}</span>
-      <a class="ic" ${next ? `href="#/문항/${next}"` : 'style="color:var(--line)"'}>›</a><a class="btn btn-s" href="#/풀기/끝">${S.review ? '답안지로' : S.tutor ? '결과 보기' : '채점하기'}</a></div></div>`;
+function sessBar(S, id){   // 채점 뒤 다시 보기 — 번호 칸 색 = 맞음 · 틀림(안 고른 문항도 틀림)
+  const ids = S.ids.filter(x => byId[x]), i = ids.indexOf(id), to = x => x && '#/문항/' + x, t = loadTests().find(x => x.id === S.tid) || {}, an = t.ans || {};
+  const ok = ids.filter(x => an[x] && an[x].ok).length, un = ids.filter(x => !(an[x] && an[x].sel)).length;
+  return frameHTML({title: S.title, left: S.review ? `맞힘 ${ok} · 틀림 ${ids.length - ok - un}${un ? ` · 안 고름 ${un}` : ''}` : '', prev: to(ids[i - 1]), next: to(ids[i + 1]), go: ['결과 보기', '#/풀기/끝'],
+    nums: ids.map((x, k) => ({no: k + 1, href: to(x), cls: (S.review ? (an[x] && an[x].ok ? 'ok' : 'no') : '') + (x === id ? ' cur' : '')}))});
 }
 function sesPause(){   // 멈춤 창: 「시험을 멈출까요?」 [나가기] [계속 풀기] — 시계는 창이 떠 있는 동안 멈춤 · 나가기 = 고른 답 그대로 내 시험지로(그 줄은 이어 풀기)
   const s2 = sess(); if (!s2) return; const cur = decodeURIComponent(location.hash).slice('#/문항/'.length);
@@ -851,19 +865,45 @@ function wireSess(S){
     if (s <= 0 && !S.pAt){ clearInterval(sesClock); location.hash = '#/풀기/끝/시간'; } };   // 시간이 다 되면 결과로(검토 L4)
   tick(); sesClock = setInterval(tick, 1000); wake(true);
 }
+// 고른 답 적기 — 묶음 · 한 문제가 같이 쓴다
+function saveAnsOf(ids, a){ const r = loadRes(), p = loadPick();
+    ids.forEach(id => { const was = (r[id] || p[id] || {}).sel || 0, now = a[id] || 0; if (was === now) return;
+      if (r[id]) clearRes(id);
+      if (now) savePick(id, {sel: now, out: {}, bogi: {}}); else { const q = loadPick(); delete q[id]; try { localStorage.setItem('sc.pick', JSON.stringify(q)); } catch(e){} } }); }
+// 정답 확인 묶음: 정답입니다/오답입니다 → 통계 → 해설 → Q&A — 문항 화면과 같은 부품 · 같은 차례(D-488)
+function tutorOf(on, note, foot){
+  return {on, res: id => loadRes()[id] || null, right: id => byId[id]['정답'],
+    check: (id, sel, secs, bogi) => { const q = byId[id], ok = sel === q['정답'];
+      saveRes(id, {sel, ok, out: {}, bogi, outCorrect: false, secs});
+      logAttempt({문항: id, 고른답: sel, 정답: q['정답'], 맞음: ok, 초: secs, 보기표시: bogi, 선지표시: {}, 지운정답: false}); },
+    chips: (id, ok) => (note ? note(id, ok) : '') + chipsHTML(id, ok),
+    sol: id => { const q = byId[id]; return `<div class="stat" id="stat">${statInner(id, (loadRes()[id] || {}).secs, loadAttempts().filter(a => a['문항'] === id).length)}</div>`
+      + solHTML({explain: q['해설'], bogi: q['보기해설'], more: q['더'], rel: relHTML(id)}) + tailHTML(id) + (foot ? foot(id) : ''); },
+    after: (el, id, redraw) => { wireJump(el); wireChips(el, id, redraw); fillStats(id); }};
+}
+// 오답 노트 한 문제(시안 ⑯) — 화면은 시험지와 같고 기록은 남기지 않음 · 끝 단추 = 오답 노트로
+function runOne(id){
+  const S = sess(), q = byId[id], F = window.scFrom('#/오답노트'), rest = (S.next || []).filter(x => byId[x]);
+  document.body.classList.remove('done'); crumbSet(F.t, F.h);
+  const v = (loadRes()[id] || loadPick()[id] || {}).sel;
+  window.scRun({name: UNAME(keyOf(q)), items: [{id, no: 1, stem: q['문제'], choices: q['선지'], points: q['배점'], source: q['출처']}],
+    ans: v ? {[id]: v} : {}, secs: {}, akey: 'sc.run.one', startAt: 0, saveAns: a => saveAnsOf([id], a), sw: {sec: 0, on: false}, pause: null,
+    goWord: '오답 노트로', submit: async () => { saveSess(null); location.hash = F.h; return true; },
+    tutor: Object.assign(tutorOf(true,
+      (x, ok) => wrongIds(solveLog()).includes(x) ? (ok ? '<span class="sub" style="margin-left:8px">한 번 더 맞히면 오답 노트에서 빠져요</span>' : '') : '<span class="sub" style="margin-left:8px">오답 노트에서 빠졌어요</span>',
+      () => rest.length ? '<div class="check" style="justify-content:flex-start;margin-top:32px"><button class="btn btn-p" id="oneNext">다음 틀린 문제 ›</button></div>' : ''),
+      {next: () => oneStart(rest[0], rest.slice(1))})});
+}
 // 시험지 하나(원장 12/08): 내가 만든 · 보관함 · 오답 노트 묶음 · 오늘의 10문항도 학원 시험과 같은 화면 · 같은 코드(exam.js scRun)
 function runSess(at){
   const S = sess(); if (!S || S.review || S.one){ location.replace(window.scFrom('#/내시험지').h); return; }
   document.body.classList.remove('done'); { const F = window.scFrom('#/내시험지'); crumbSet(F.t, F.h); }
   const ids = S.ids.filter(id => byId[id]), res = loadRes(), pk = loadPick(), ans = {};
   ids.forEach(id => { const v = (res[id] || pk[id] || {}).sel; if (v) ans[id] = v; });
-  const saveAns = a => { const r = loadRes(), p = loadPick();
-    ids.forEach(id => { const was = (r[id] || p[id] || {}).sel || 0, now = a[id] || 0; if (was === now) return;
-      if (r[id]) clearRes(id);
-      if (now) savePick(id, {sel: now, out: {}, bogi: {}}); else { const q = loadPick(); delete q[id]; try { localStorage.setItem('sc.pick', JSON.stringify(q)); } catch(e){} } }); };
+  const saveAns = a => saveAnsOf(ids, a);
   const keepSw = () => { const s2 = sess(); if (s2 && s2.tid && s2.sw) putTest({id: s2.tid, sw: s2.sw}); };
   if (at == null || isNaN(at)){ const f = ids.findIndex(id => !ans[id]); at = f < 0 ? 0 : f; }
-  window.scRun({ name: S.title, items: ids.map((id, i) => ({id, no: i + 1, stem: byId[id]['문제'], choices: byId[id]['선지'], points: byId[id]['배점']})),
+  window.scRun({ name: S.title, items: ids.map((id, i) => ({id, no: i + 1, stem: byId[id]['문제'], choices: byId[id]['선지'], points: byId[id]['배점'], source: byId[id]['출처']})),
     ans, secs: {}, akey: 'sc.run.' + S.tid, startAt: at, saveAns,
     sw: {sec: (S.sw || {}).sec || 0, on: !!(S.sw || {}).on, save: (sec, on) => { const s2 = sess(); if (s2 && s2.tid === S.tid){ s2.sw = {sec, on}; saveSess(s2); } }},
     pause: {stop: async () => true,
@@ -871,15 +911,7 @@ function runSess(at){
       resume: i => runSess(i)},
     submit: async () => { keepSw(); sessEnd('', true); return true; },
     // 한 문제씩 정답 확인(D-965) — 문항 화면 「정답 확인」과 같은 기록(saveRes · logAttempt) · 같은 해설 묶음(solHTML)
-    tutor: {on: (localStorage.getItem('sc.mode') || '한문제') === '한문제',
-      set: on => { try { localStorage.setItem('sc.mode', on ? '한문제' : '시험지'); } catch(e){} },
-      res: id => loadRes()[id] || null,
-      right: id => byId[id]['정답'],
-      check: (id, sel, secs, bogi) => { const q = byId[id], ok = sel === q['정답'];
-        saveRes(id, {sel, ok, out: {}, bogi, outCorrect: false, secs});
-        logAttempt({문항: id, 고른답: sel, 정답: q['정답'], 맞음: ok, 초: secs, 보기표시: bogi, 선지표시: {}, 지운정답: false}); },
-      sol: id => { const q = byId[id]; return solHTML({explain: q['해설'], bogi: q['보기해설'], more: q['더'], rel: relHTML(id)}); },
-      after: el => wireJump(el)} });
+    tutor: tutorOf((localStorage.getItem('sc.mode') || '한문제') === '한문제')});
 }
 // 확인 창(두 줄 + 단추 둘) — 바깥을 누르거나 주소가 바뀌면 첫 단추(돌아가기)
 function askBox(line, q, btns, safe){
@@ -954,7 +986,7 @@ function qRows(ids, extra){
   const res = loadRes();
   return `<div class="rows">${ids.map((id, i) => { const q = byId[id]; if (!q) return ''; const r = res[id];
     const first = (q['문제'].match(/<p[^>]*>(.*?)<\/p>/) || ['', ''])[1].replace(/<[^>]+>/g, '');
-    return `<a class="row" href="#/문항/${id}"><span class="no">${i + 1}</span><span class="t">${esc(q['출처'])} <span class="sub">· ${esc(UNAME(keyOf(q)))}</span><span class="pv">${first}</span></span>
+    return `<a class="row" href="#/문항/${id}"><span class="no">${i + 1}</span><span class="t">${esc(srcCode(q['출처']))} <span class="sub">· ${esc(UNAME(keyOf(q)))}</span><span class="pv">${first}</span></span>
       ${extra ? `<span class="sub">${extra(id)}</span>` : ''}<span class="mark ${r ? (r.ok ? 'ok' : 'bad') : ''}">${r ? (r.ok ? '○' : '✕') : ''}</span></a>`; }).join('')}</div>`;
 }
 
@@ -1199,7 +1231,7 @@ function noteV(tab){
   // 익힌 문항 줄: 「N일 전 익힘」 · 다시 볼 날이 되면 「다시 볼 때」(파랑)
   const ago = id => { const l = h[id], x = l[l.length - 1], n = Math.max(0, Math.floor((new Date(today()) - new Date(new Date(x.at).toLocaleDateString('sv-SE'))) / 864e5)); return n === 0 ? '오늘 익힘' : n + '일 전 익힘'; };
   const items = ids.map(id => { const q = byId[id], m = tab === '익힘' ? (isDue(h, id) ? '<span class="mst due">다시 볼 때</span>' : `<span class="mst">${ago(id)}</span>`) : '';
-    return {id, key: keyOf(q), html: `<a class="utr" href="javascript:void 0" data-one="${id}"><span class="t">${esc(q['출처'] || id)}</span>${m}<span class="go1">풀기 ›</span></a>`}; });
+    return {id, key: keyOf(q), html: `<a class="utr" href="javascript:void 0" data-one="${id}"><span class="t">${esc(srcCode(q['출처']) || id)}</span>${m}<span class="go1">풀기 ›</span></a>`}; });
   const SK = 'sc.noteTree.' + tab;
   view.innerHTML = menu + `
     <div class="check" style="justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:8px 0">
@@ -1582,7 +1614,7 @@ function reopenPending(id, sheet){ if (!pendingTab) return; const t = pendingTab
 function refreshPanel(id, sheet){ if (!document.body.classList.contains('panel-open')) return;
   ({'메모': () => openMemo(id), '필기': () => openInk(id), '답안지': () => sheet ? sheet() : openSheet(), '커뮤니티': () => openComm(id), 'AI': () => openAI(id)})[panelTab]?.(); }
 window.scUI = { reopenPending, refreshPanel, penRow, closePanel, ICON, longPress, lpEat, loadSet, saveSet, openMemo, openComm, openAI, solHTML, wireJump, relHTML,
-  toolsHTML, qheadHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
+  toolsHTML, qheadHTML, frameHTML, resultHTML, statInner, fillStats, tailHTML, wireItem, loadAttempts, esc, UNAME,
   panelOpen: (tab, html) => { panel.innerHTML = panelHead(tab) + html; wirePanel(); } };
 // 아이패드 듀얼 모드(Split View)에서 창 폭을 바꾸면 홈 화면 앱이 옛 폭을 기억한 채 확대돼 오른쪽이 잘린다(원장 11/30 · 기주쌤 사진).
 // 창 크기가 바뀌면 화면 배율을 1로 되돌려 새 폭에 맞춰 다시 그리게 한다

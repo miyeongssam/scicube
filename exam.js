@@ -170,7 +170,7 @@
         <p><b>이 시험은 한 번 시작하면 멈출 수 없습니다.</b> 시간이 계속 흐르니, 끝까지 풀 수 있을 때 시작하세요.</p>`,
         [['나중에', () => {}], ['시작하기', () => { location.hash = `#/시험/${a.dataset.warn}`; }, true]]);
     });
-    v().querySelectorAll('[data-rv]').forEach(a => a.onclick = () => { setViewTry(a.dataset.rv, +a.dataset.t); setWrongOnly(false); cache = null; });
+    v().querySelectorAll('[data-rv]').forEach(a => a.onclick = () => { setViewTry(a.dataset.rv, +a.dataset.t); cache = null; });
     v().querySelectorAll('[data-retry]').forEach(a => a.onclick = () => {
       const m = document.createElement('div');
       m.className = 'exmask'; m.id = 'exM';
@@ -239,7 +239,7 @@
     // 한 문제씩 정답 확인(원장 12/21 「어디서 풀든 같게」 · D-965): 내 묶음(오늘의 10문항 · 단원별 · 오답 노트 · 내 시험지)만 c.tutor가 온다
     // c.tutor = {on, set(on), res(id)→{sel,ok}|null, right(id), check(id, sel, secs, bogi), sol(id)→html, after(el)} · 학원 시험 · 숙제에는 없음(정답이 제출 뒤에만 옴 D-457)
     const TU = c.tutor; const tOn = !!(TU && TU.on); let tShow = Date.now();   // 방식은 시작할 때 고른 대로 — 시험지 위 줄 스위치는 뺌(원장 12/24 「이 단추는 필요가 없지」)
-    const goWord = () => TU && tOn ? '결과 보기' : '제출하기';
+    const goWord = () => cfg.goWord || (TU && tOn ? '결과 보기' : '제출하기');
     v().innerHTML = `<h1>${e(x.name)}${c.sub ? ` <span class="exnote">${c.sub}</span>` : ''}</h1>
       <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>
         <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
@@ -259,7 +259,7 @@
       const U = window.scUI, R = TU && TU.res(q.id), right = R ? TU.right(q.id) : 0;
       tShow = Date.now();
       window.scExamQ = q.id; window.scExamSrc = `${x.name} ${q.no}번`;
-      P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no + '번', '', q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
+      P.innerHTML = `<div class="exq">${U && U.qheadHTML ? U.qheadHTML(q.id, q.no, q.source, q.points) : `<div class="bar2"><span class="exqn">${q.no}번</span></div>`}
           <div class="stem x">${fix(q.stem)}</div>
           <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false, true) : ''}${(q.choices || []).map((c, k) => `<div class="ch ${ans[q.id] === k + 1 ? 'sel' : ''} ${(strike[q.id] || []).includes(k + 1) ? 'struck' : ''} ${R && k + 1 === right ? 'correct' : ''} ${R && !R.ok && k + 1 === R.sel ? 'mywrong' : ''}" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix(c), window.chHead(q.stem)) : (window.chHTML || e)(fix(c))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>${TU ? '<div class="excheck" id="exChk"></div><div id="exSol"></div>' : ''}</div>
         <div class="expg">${cur ? '<button class="btn btn-s" id="exPrev">‹ 이전 문항</button>' : '<span></span>'}
@@ -285,8 +285,9 @@
         const chk = document.getElementById('exChk'), sol = document.getElementById('exSol'), r = TU.res(q.id);
         if (r) {
           chk.innerHTML = '';
-          sol.innerHTML = `<div class="result ${r.ok ? 'ok' : 'bad'}">${r.ok ? '정답입니다.' : '오답입니다.'}</div>${TU.sol(q.id)}`;
-          TU.after(sol); if (window.scImg) window.scImg.size(sol);
+          sol.innerHTML = `<div class="result ${r.ok ? 'ok' : 'bad'}">${r.ok ? '정답입니다.' : '오답입니다.'}${TU.chips(q.id, r.ok)}</div>${TU.sol(q.id)}`;
+          TU.after(sol, q.id, () => { const y = window.scrollY; show(cur); window.scrollTo(0, y); });
+          const on1 = document.getElementById('oneNext'); if (on1) on1.onclick = TU.next; if (window.scImg) window.scImg.size(sol);
         } else if (tOn) {
           sol.innerHTML = '';
           chk.innerHTML = `<button class="btn btn-p" id="exChkB" ${ans[q.id] ? '' : 'disabled'}>정답 확인</button>`;
@@ -358,6 +359,7 @@
     };
     // 제출 확인 창: 답한 수 · 안 푼 번호(누르면 그 문항) · 주의 문구
     function ask() {
+      if (cfg.goWord) return send();   // 한 문제 풀기: 물을 것 없이 오답 노트로
       closeAsk();
       const n = paintBar(), miss = x.items.map((q, i) => ({ q, i })).filter(o => !ans[o.q.id]);
       const m = document.createElement('div');
@@ -423,9 +425,6 @@
   }
 
   let cache = null;   // {id, t, r, fix} — 문항을 넘길 때마다 서버를 다시 부르지 않는다
-  const WKEY = 'sc.exam.wrongOnly';
-  const wrongOnly = () => { try { return sessionStorage.getItem(WKEY) === '1'; } catch (x) { return false; } };
-  const setWrongOnly = on => { try { sessionStorage.setItem(WKEY, on ? '1' : '0'); } catch (x) {} };
   async function loadReview(id) {
     const t = viewTry(id);
     if (cache && cache.id === id && cache.t === t) return cache;
@@ -460,8 +459,6 @@
           <div class="sub">${r.count}문항 중 ${r.correct}문항 맞힘<br>걸린 시간 ${mmss(r.elapsed)}</div>
           <a class="btn btn-p" href="#/시험/${e(id)}/답안지/${r.items[0].no}" id="exAll">시험지 보기</a></div>
         <div><div class="sub" style="margin-bottom:6px">내 답안지 — 줄을 누르면 그 문항 복습</div>${omrHTML(r, id)}</div></div></div>`;
-    document.getElementById('exAll').onclick = () => setWrongOnly(false);
-    v().querySelectorAll('.srow').forEach(a => a.addEventListener('click', () => setWrongOnly(false)));
   }
 
   // 복습: 문제 화면과 같은 부품(app.js — 결정 D-488). 위 줄 = 시험 › 이름 › 몇 번째 풀이 · ‹ › · [전체 문항] [틀린 문항만]
@@ -471,21 +468,17 @@
     if (c.bad || c.r.result === 'closed') return review(id);
     const r = c.r, fix = c.fix, q = r.items.find(x => String(x.no) === String(no));
     if (!q) return review(id);
-    const W = wrongOnly(), seq = W ? r.items.filter(x => !x.ok || x.no === q.no) : r.items;
-    const i = seq.indexOf(q), prev = seq[i - 1], next = seq[i + 1];
+    const seq = r.items, i = seq.indexOf(q), prev = seq[i - 1], next = seq[i + 1];
     const href = x => `#/시험/${e(id)}/답안지/${x.no}`;
     const U = window.scUI;
     window.scExamQ = q.id; window.scExamSrc = q.source;
     document.body.classList.add('done');
     window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}번째 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
-    const firstBad = r.items.find(x => !x.ok);
-    v().innerHTML = `<div class="bar1"><div class="excrumb big"><a href="${fromCrumb()[0]}">${e(fromCrumb()[1])}</a> › <a href="#/시험/${e(id)}/답안지">${e(short(r.name))}</a> › <b>${r.try}번째 풀이 · ${r.score}점</b></div>
-        <div class="nav"><a class="ic" ${prev ? `href="${href(prev)}"` : 'style="color:var(--line)"'}>‹</a><span>${i + 1} / ${seq.length}</span>
-          <a class="ic" ${next ? `href="${href(next)}"` : 'style="color:var(--line)"'}>›</a></div></div>
-      <div style="display:flex;justify-content:flex-end;margin:8px 0"><span class="exseg">
-        <a href="javascript:void 0" id="exAllQ" class="${W ? '' : 'on'}">전체 문항</a><a href="javascript:void 0" id="exBadQ" class="${W ? 'on' : ''}">틀린 문항만</a></span></div>
-      ${U.qheadHTML(q.id, q.no + '번', q.source, q.points)}
+    // 위 줄 = 푸는 화면과 같은 꼴(원장 12/24). [전체 문항] [틀린 문항만]은 뺌 — 번호 칸 빨강이 틀린 문항
+    v().innerHTML = `${U.frameHTML({title: short(r.name), left: `${r.try}번째 풀이 · ${r.score}점 · 맞힘 ${r.correct} · 틀림 ${r.items.filter(o => !o.ok && o.picked).length}${r.items.some(o => !o.picked) ? ` · 안 고름 ${r.items.filter(o => !o.picked).length}` : ''}`, prev: prev && href(prev), next: next && href(next), go: ['결과 보기', `#/시험/${e(id)}/답안지`],
+        nums: seq.map(o => ({no: o.no, href: href(o), cls: (o.ok ? 'ok' : 'no') + (o === q ? ' cur' : '')}))})}
+      ${U.qheadHTML(q.id, q.no, q.source, q.points)}
       <div class="stem x">${fix(q.stem)}</div>
       <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix ? fix(t) : t, window.chHead(q.stem)) : (window.chHTML || e)(fix ? fix(t) : t)}</span></div>`).join('')}</div>
       <div class="after">
@@ -496,17 +489,12 @@
         ${U.tailHTML(q.id)}
         <div class="check" style="justify-content:space-between;margin-top:32px">
           ${prev ? `<a class="btn btn-s" href="${href(prev)}">‹ 이전 문항</a>` : '<span></span>'}
-          <a class="btn btn-p" href="#/시험/${e(id)}/답안지">답안지로</a>
+          <a class="btn btn-p" href="#/시험/${e(id)}/답안지">결과 보기</a>
           ${next ? `<a class="btn btn-s" href="${href(next)}">다음 문항 ›</a>` : '<span></span>'}</div></div>`;
     whyChips(id, r, q);
     U.wireItem(q.id, window.scExamSheet);
     U.fillStats(q.id);
     if (U.reopenPending) U.reopenPending(q.id, window.scExamSheet);   // 넘겨도 열어 둔 창 그대로(D-810)
-    document.getElementById('exAllQ').onclick = () => { setWrongOnly(false); reviewItem(id, no); };
-    document.getElementById('exBadQ').onclick = () => {
-      setWrongOnly(true);
-      if (q.ok && firstBad) location.hash = href(firstBad); else reviewItem(id, no);
-    };
   }
 
   // 답안지 「왜 틀렸나요?」(원장 12/06 ②): 틀림 = 개념 몰랐음 · 실수 · 시간 부족, 맞힘 = 찍어서 맞힘. 답을 안 쓴 문항(시간이 끝남)은 저절로 「시간 부족」

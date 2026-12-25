@@ -137,7 +137,7 @@ function home(tab){
 }
 
 // 소단원 이름 — 단원키(과목코드:소단원)로 찾는다. 같은 이름의 소단원이 두 과목에 있어도 과목이 섞이지 않게(검토 L9)
-function UNAME(u){ const byKey = String(u).includes(':'); for (const s of (window.SC_UNITS || [])) for (const m of s.majors) for (const d of m.mids) for (const x of d.subs) if (byKey ? x.key === u : x.unit === u) return x.name; return byKey ? String(u).split(':').pop() : u; }
+function UNAME(u){ const byKey = String(u).includes(':'); for (const s of (window.SC_UNITS || [])) for (const m of s.majors) for (const d of m.mids) for (const x of d.subs) if (byKey ? x.key === u || (x.also || []).includes(u) : x.unit === u) return x.name; return byKey ? String(u).split(':').pop() : u; }
 // 화면 맨 위 한 줄 안내(없는 주소로 왔을 때 등 — 검토 L12)
 function notice(msg){ const p = document.createElement('p'); p.className = 'exnote notice'; p.textContent = msg; view.prepend(p); }
 
@@ -789,7 +789,9 @@ const UNITS = window.SC_UNITS || [], SUBJ = Object.fromEntries(UNITS.map(s => [s
 // 이용권 없는 과목은 「준비 중」 대신 「수강생 전용」(원장 12/21 · 서버 009) — 통합과학은 모두에게 열림
 const NOTYET = c => Array.isArray(window.scMySubj) && c !== 'IS1' && !window.scMySubj.includes(c) ? '수강생 전용' : '준비 중';
 const subsOf = s => s.majors.flatMap(m => m.mids.flatMap(d => d.subs));
-const keyOf = q => q['단원키'] || ('IS1:' + q['소단원']);
+// 완자에서 한 소단원인 열쇠들은 units.js also 로 한 줄에 합친다(원장 12/25 · D-1006)
+const ALSO = Object.fromEntries(UNITS.flatMap(subsOf).flatMap(u => (u.also || []).map(k => [k, u.key])));
+const keyOf = q => { const k = q['단원키'] || ('IS1:' + q['소단원']); return ALSO[k] || k; };
 const qsOfKeys = keys => { const k = new Set(keys); return Q.filter(q => k.has(keyOf(q))); };
 const SCIENCE_APP = 'https://miyeongssam.github.io/choigwahak-science/science-app/';   // 링크모음 L-115
 const today = () => new Date().toLocaleDateString('sv-SE');

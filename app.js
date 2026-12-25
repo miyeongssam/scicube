@@ -180,13 +180,12 @@ function srcCode(s){
 function qheadHTML(id, no, src, pts){
   return `<div class="bar2 qh"><div class="qsrc">${no ? esc(no) + '번 ' : ''}${src ? `<span class="qs">${esc(srcCode(src))}</span>` : ''}${pts ? ` <span class="pt">${esc(pts)}점</span>` : ''}</div><div class="qtl">${toolsHTML(id)}</div></div>`;
 }
-// 다시 보기 위 줄(원장 12/24 「모든 테스트는 같은 꼴」): 푸는 화면(exam.js run)과 같은 번호 칸 · 이전 · 다음 · 오른쪽 파란 단추
-// o = {title, left, nums: [{no, href, cls}], prev, next, go: [글, 주소]}
+// 다시 보기 위 줄(원장 12/24 「모든 테스트는 같은 꼴」): 푸는 화면(exam.js run)과 같은 이전 · n / N(누르면 답안지) · 다음 · 오른쪽 파란 단추
+// o = {title, left, nn: 'n / N', prev, next, go: [글, 주소]}
 function frameHTML(o){
-  const b = (href, t) => href ? `<a class="btn btn-s" href="${href}">${t}</a>` : `<button class="btn btn-s" disabled>${t}</button>`;
-  return `<h1>${esc(o.title)}</h1><div class="exhead">${o.left ? `<span class="exnote">${esc(o.left)}</span>` : ''}
-    <div class="exbar">${o.nums ? `<div class="exomr">${o.nums.map(n => `<a href="${n.href}" class="${n.cls}">${n.no}</a>`).join('')}</div>` : ''}
-      <span class="exnav">${b(o.prev, '‹ 이전')}${b(o.next, '다음 ›')}${o.go ? `<a class="btn btn-p" href="${o.go[1]}">${o.go[0]}</a>` : ''}</span></div></div>`;
+  const b = (href, t) => href ? `<a class="btn btn-s" href="${href}">${t}</a>` : `<button class="btn btn-s" disabled>${t}</button>`, W = t => `<span class="w">${t}</span>`;
+  return `<h1>${esc(o.title)}</h1>${o.left ? `<div class="exnote">${esc(o.left)}</div>` : ''}<div class="exhead">
+      <span class="exnav">${b(o.prev, '‹' + W('&nbsp;이전'))}<button class="btn btn-s exnn" onclick="document.getElementById('sheetBtn').click()" title="답안지에서 번호 고르기">${o.nn}</button>${b(o.next, W('다음&nbsp;') + '›')}${o.go ? `<a class="btn btn-p" href="${o.go[1]}">${o.go[0]}</a>` : ''}</span></div>`;
 }
 function resultHTML(ok, extra){ return `<div class="result ${ok ? 'ok' : 'bad'}" id="result">${ok ? '정답입니다.' : '오답입니다.'}${extra || ''}</div>`; }
 // 통계 상자: 정답률 · 누적 풀이 · 평균 / 나의 풀이 시간 · 내가 푼 횟수 (서버 question_stats)
@@ -265,7 +264,7 @@ function problem(id){
   document.body.classList.toggle('done', !!saved);
   const rel = q['관련'].map(r => `<a class="lk" href="#/개념/${esc(r['카드'])}">${esc(r['말'])}</a>`).join(' · ');
   view.innerHTML = `
-    ${inS ? sessBar(S, id) : frameHTML({title: UNAME(keyOf(q)), left: `${i + 1} / ${L.length}`, prev: prev && '#/문항/' + prev.id, next: next && '#/문항/' + next.id})}
+    ${inS ? sessBar(S, id) : frameHTML({title: UNAME(keyOf(q)), nn: `${i + 1} / ${L.length}`, prev: prev && '#/문항/' + prev.id, next: next && '#/문항/' + next.id})}
     ${qheadHTML(id, inS ? i + 1 : '', q['출처'], q['배점'])}
     <div class="stem x">${q['문제']}</div>
     <div class="choices">${chHeadHTML(chHead(q['문제']), false, true)}${q['선지'].map((c, k) => `<div class="ch" role="button" data-k="${k + 1}"><span class="num">${k + 1}</span><span class="txt">${chRow(c, chHead(q['문제']))}</span><button class="chx" title="선지 지우기 (오른쪽 클릭도 됨)" aria-label="${k + 1}번 선지 지우기">✕</button></div>`).join('')}</div>
@@ -894,11 +893,11 @@ window.scFrom = fb => { let f = null; try { f = sessionStorage.getItem('sc.from'
 window.scLeave = fb => { location.hash = window.scFrom(fb).h; setTimeout(() => snack('멈췄어요 · 내 시험지에서 이어 풀 수 있어요'), 60); };
 function sesBack(){ saveSess(null); window.scLeave('#/내시험지'); }
 function sesLeft(S){ const now = Date.now(); return Math.round(S.mins * 60 - (now - S.t0 - S.paused - (S.pAt ? now - S.pAt : 0)) / 1000); }
-function sessBar(S, id){   // 채점 뒤 다시 보기 — 번호 칸 색 = 맞음 · 틀림(안 고른 문항도 틀림)
+function sessBar(S, id){   // 채점 뒤 다시 보기 — 맞음 · 틀림은 답안지 판에서
   const ids = S.ids.filter(x => byId[x]), i = ids.indexOf(id), to = x => x && '#/문항/' + x, t = loadTests().find(x => x.id === S.tid) || {}, an = t.ans || {};
   const ok = ids.filter(x => an[x] && an[x].ok).length, un = ids.filter(x => !(an[x] && an[x].sel)).length;
   return frameHTML({title: S.title, left: S.review ? `맞힘 ${ok} · 틀림 ${ids.length - ok - un}${un ? ` · 안 고름 ${un}` : ''}` : '', prev: to(ids[i - 1]), next: to(ids[i + 1]), go: ['결과 보기', '#/풀기/끝'],
-    nums: ids.map((x, k) => ({no: k + 1, href: to(x), cls: (S.review ? (an[x] && an[x].ok ? 'ok' : 'no') : '') + (x === id ? ' cur' : '')}))});
+    nn: `${i + 1} / ${ids.length}`});
 }
 function sesPause(){   // 멈춤 창: 「시험을 멈출까요?」 [나가기] [계속 풀기] — 시계는 창이 떠 있는 동안 멈춤 · 나가기 = 고른 답 그대로 내 시험지로(그 줄은 이어 풀기)
   const s2 = sess(); if (!s2) return; const cur = decodeURIComponent(location.hash).slice('#/문항/'.length);
@@ -1564,7 +1563,7 @@ document.addEventListener('keydown', ev => {
   if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
   const t = ev.target || {}; if (/INPUT|TEXTAREA|SELECT/.test(t.tagName || '') || t.isContentEditable || document.getElementById('exM')) return;
   if (ev.key === 'Enter' && /^(BUTTON|A)$/.test(t.tagName || '')) return;   // 단추에 커서가 있으면 그 단추가 눌림
-  if (document.getElementById('exO')){   // 시험 푸는 중: ← → 는 exam.js, 1~5 · Enter 는 여기서
+  if (document.getElementById('exTN')){   // 시험 푸는 중: ← → 는 exam.js, 1~5 · Enter 는 여기서
     if (/^[1-5]$/.test(ev.key)){ const c = document.querySelector(`#exP .ch[data-k="${ev.key}"]`); if (c){ c.click(); ev.preventDefault(); } }
     else if (ev.key === 'Enter'){ const c = document.getElementById('exChkB'); if (c && !c.disabled){ c.click(); ev.preventDefault(); return; } const n = document.getElementById('exNext'); if (n){ n.click(); ev.preventDefault(); } }
     return;
@@ -1575,9 +1574,9 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Enter'){ const go = document.getElementById('go'); if (go && !go.disabled){ go.click(); ev.preventDefault(); return; }
     if (done){ const a = navLink(true); if (a){ goQ(a.getAttribute('href')); ev.preventDefault(); } } }
 });
-// 화면을 좌우로 밀면 이전 · 다음 문항(키보드 없는 태블릿 · U4). 메모 · 패널 · 표 · 번호표 · 그림 위에서는 움직이지 않는다
+// 화면을 좌우로 밀면 이전 · 다음 문항(키보드 없는 태블릿 · U4). 메모 · 패널 · 표 · 그림 위에서는 움직이지 않는다
 let swX = 0, swY = 0, swT = 0, swOk = false;
-document.addEventListener('touchstart', e => { const p = e.touches[0]; swOk = localStorage.getItem('sc.swipe') !== 'off' && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24 && !e.target.closest('.panel, .etab, [contenteditable="true"], textarea, input, table, .exomr, .pal');
+document.addEventListener('touchstart', e => { const p = e.touches[0]; swOk = localStorage.getItem('sc.swipe') !== 'off' && e.touches.length === 1 && p.clientX > 24 && p.clientX < innerWidth - 24 && !e.target.closest('.panel, .etab, [contenteditable="true"], textarea, input, table, .pal');
   swX = p.clientX; swY = p.clientY; swT = Date.now(); }, {passive: true});
 document.addEventListener('touchend', e => { if (!swOk) return; const p = e.changedTouches[0], dx = p.clientX - swX, dy = p.clientY - swY;
   if (Date.now() - swT < 800 && Math.abs(dx) > 60 && Math.abs(dy) < Math.max(60, Math.abs(dx) * 0.5) && !String(getSelection())) document.dispatchEvent(new KeyboardEvent('keydown', {key: dx < 0 ? 'ArrowRight' : 'ArrowLeft', bubbles: true})); }, {passive: true});

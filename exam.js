@@ -8,16 +8,10 @@
 .extime{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .extime.low{color:var(--danger)}
 .exsw{border:1px solid var(--line);border-radius:8px;background:#fff;padding:2px 10px;cursor:pointer;font-family:inherit;color:var(--ink)}.exsw.off{color:var(--sub)}
-.exomr{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 320px;min-width:0}
-.exbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;width:100%}
 .exnav{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;justify-content:flex-end;max-width:100%}
-@media(max-width:480px){.exnav{gap:6px;margin-left:0;width:100%}.exnav .btn{padding:0 10px}.exnav #exTN{display:none}}   /* 휴대폰: 위 줄 단추가 화면 밖으로 밀리지 않게(원장 11/30 사진) · n/N은 아래 줄에도 있음 */
-.exnav .exnote{min-width:54px;text-align:center}
-.exomr a{min-width:32px;height:32px;padding:0 4px;border:1px solid var(--line-strong);border-radius:6px;display:grid;place-items:center;font-size:13px}
-.exomr a.on{background:var(--primary);border-color:var(--primary);color:#fff}
-.exomr a.cur{outline:2px solid var(--primary);outline-offset:1px}
-.exomr a.ok{background:rgba(47,107,255,.12);border-color:var(--primary);color:var(--primary);font-weight:700}
-.exomr a.no{background:rgba(229,72,77,.1);border-color:var(--danger);color:var(--danger);font-weight:700}
+.exnn{font-variant-numeric:tabular-nums;white-space:nowrap}.exps{display:inline-block;width:10px;height:12px;border:solid currentColor;border-width:0 3px;vertical-align:-1px}
+@media(max-width:899px){.exhead{top:109px}}   /* 좁은 화면은 과목 메뉴 줄 바로 아래에 붙음 */
+@media(max-width:480px){.exhead{padding:8px 0;gap:6px}.exhead #exC,.exnav .w{display:none}.exnav{gap:4px}.exnav .btn{padding:0 7px;min-width:32px;justify-content:center;white-space:nowrap}.extime{font-size:16px}.exsw{padding:4px 6px}}@media(max-width:380px){.exhead{gap:4px}.exnav{gap:3px}.exnav .btn{padding:0 5px;min-width:30px;font-size:14px}.extime{font-size:15px}.exsw{padding:4px 5px}}   /* 휴대폰: 번호판 없이 한 줄(원장 12/25) */
 .exmode{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;background:#fff;padding:4px 12px 4px 5px;font:inherit;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer}
 .exmode i{width:34px;height:20px;border-radius:999px;background:var(--line-strong);position:relative;flex:none}
 .exmode i:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
@@ -184,7 +178,7 @@
     });
   }
 
-  // 풀기: 한 쪽에 한 문항(원장 11/03 — 25문항을 아래로 끌지 않게). 위 번호표 · ‹ 이전 · 다음 › 으로 넘김
+  // 풀기: 한 쪽에 한 문항(원장 11/03 — 25문항을 아래로 끌지 않게). ‹ 이전 · 다음 › 으로 넘김
   async function take(id, retry, startAt) {
     stopClock();
     v().innerHTML = '<p class="exnote">시험을 여는 중입니다…</p>';
@@ -226,7 +220,7 @@
   }
 
   // 시험지 하나(원장 12/08 「모든 시험지를 다 똑같이 — 코드 하나로」): 학원 시험 · 학원 숙제 · 내가 만든 시험지 · 보관함 · 오답 노트 묶음 · 오늘의 10문항이 모두 이 화면
-  // 위 줄 = 시계 · 답한 문항 · 번호 칸 · ‹ 이전 n/N 다음 › · ⏸ 멈춤 · 제출하기. 다른 것은 c(설정)만
+  // 위 줄 = 시계 · 답한 문항 · ‹ 이전 n/N(누르면 답안지) 다음 › · ⏸ 멈춤 · 제출하기. 다른 것은 c(설정)만
   // c = {name, sub, items:[{id,no,stem,choices,points}], fix, ans, secs, akey, startAt, saveAns(ans),
   //      end(거꾸로 시계 끝 ms) | sw:{sec,on,save(sec,on)}(눌러서 재는 시계), pause:{stop,exit,resume}|null, submit(ans,secs)→true/false, live}
   function run(c) {
@@ -242,14 +236,12 @@
     const goWord = () => cfg.goWord || (TU && tOn ? '결과 보기' : '제출하기');
     v().innerHTML = `<h1>${e(x.name)}${c.sub ? ` <span class="exnote">${c.sub}</span>` : ''}</h1>
       <div class="exhead">${c.end ? '<span class="extime" id="exT"></span>' : '<button class="extime exsw" id="exT" title="눌러서 시간 재기 · 다시 누르면 멈춤"></button>'}<span class="exnote" id="exC"></span>
-        <div class="exbar"><div class="exomr" id="exO">${x.items.map((q, i) => `<a href="javascript:void 0" data-i="${i}">${q.no}</a>`).join('')}</div>
-          <span class="exnav"><button class="btn btn-s" id="exTP">‹ 이전</button><span class="exnote" id="exTN"></span><button class="btn btn-s" id="exTX">다음 ›</button>
-            ${c.pause ? '<button class="btn btn-s" id="exPause">⏸ 멈춤</button>' : ''}<button class="btn btn-p" id="exGo">${goWord()}</button></span></div></div>
+        <span class="exnav"><button class="btn btn-s" id="exTP" aria-label="이전">‹<span class="w">&nbsp;이전</span></button><button class="btn btn-s exnn" id="exTN" title="답안지에서 번호 고르기"></button><button class="btn btn-s" id="exTX" aria-label="다음"><span class="w">다음&nbsp;</span>›</button>
+            ${c.pause ? '<button class="btn btn-s" id="exPause" aria-label="멈춤"><i class="exps"></i><span class="w">&nbsp;멈춤</span></button>' : ''}<button class="btn btn-p" id="exGo">${goWord()}</button></span></div>
       <div id="exP"></div>`;
     const P = document.getElementById('exP');
     const paintBar = () => {
-      let n = 0;
-      x.items.forEach((q, i) => { const o = document.querySelector(`#exO [data-i="${i}"]`); if (ans[q.id]) n++; const r = TU && TU.res(q.id); o.className = (r ? (r.ok ? 'ok' : 'no') : ans[q.id] ? 'on' : '') + (i === cur ? ' cur' : ''); });
+      const n = x.items.filter(q => ans[q.id]).length;
       document.getElementById('exC').textContent = `답한 문항 ${n} / ${x.items.length}`;
       return n;
     };
@@ -343,7 +335,7 @@
       const U = window.scUI; if (!U) return;
       const n = x.items.filter(q => ans[q.id]).length;
       U.panelOpen('답안지', `<div class="sheetgo st"><span class="sub">답한 문항 ${n} / ${x.items.length}</span><span style="flex:1"></span><button class="btn btn-p" id="exGo3">${goWord()}</button></div>
-        <div class="sheet pen4">${x.items.map((q, i) => `<div class="srow ${i === cur ? 'cur' : ''}" data-i="${i}">${U.penRow(q.no, ans[q.id] || 0, 0, false, false)}</div>`).join('')}</div>`);
+        <div class="sheet pen4">${x.items.map((q, i) => `<div class="srow ${i === cur ? 'cur' : ''}" data-i="${i}">${(r => U.penRow(q.no, ans[q.id] || 0, r ? TU.right(q.id) : 0, !!r, !!(r && r.ok)))(TU && TU.res(q.id))}</div>`).join('')}</div>`);
       const pn = document.getElementById('panel');
       pn.querySelectorAll('.srow').forEach(row => {
         const i = +row.dataset.i, q = x.items[i];
@@ -358,7 +350,7 @@
       document.getElementById('exGo3').onclick = ask;
     }
     const sheetSync = () => { if (document.body.classList.contains('panel-open') && document.querySelector('#panel .ptabs .on[data-t="답안지"]')) sheetOpen(); };
-    v().querySelectorAll('#exO a').forEach(a => a.onclick = () => show(+a.dataset.i));
+    document.getElementById('exTN').onclick = sheetOpen;   // 번호판은 없앰(원장 12/25) — 번호로 옮겨 가기는 답안지 하나로
     let sending = false;
     const closeAsk = () => { const m = document.getElementById('exM'); if (m) m.remove(); };
     const send = async () => {
@@ -408,7 +400,7 @@
     document.getElementById('exTP').onclick = () => show(cur - 1);
     document.getElementById('exTX').onclick = () => show(cur + 1);
     keys = ev => {
-      if (!document.getElementById('exO') || document.getElementById('exM') || /INPUT|TEXTAREA/.test(ev.target.tagName) || ev.target.isContentEditable) return;
+      if (!document.getElementById('exTN') || document.getElementById('exM') || /INPUT|TEXTAREA/.test(ev.target.tagName) || ev.target.isContentEditable) return;
       if (ev.key === 'ArrowRight') show(cur + 1); else if (ev.key === 'ArrowLeft') show(cur - 1);
     };
     document.addEventListener('keydown', keys);
@@ -417,7 +409,7 @@
     runSave = swSave;
     if (window.scWake) window.scWake(true);
     track = setInterval(() => {
-      if (document.hidden || !document.getElementById('exO')) return;
+      if (document.hidden || !document.getElementById('exTN')) return;
       const q = x.items[cur]; secs[q.id] = (secs[q.id] || 0) + 1; putJ(skey, secs);
     }, 1000);
     if (c.end) {   // 거꾸로 가는 시계 — 끝나면 저절로 낸다
@@ -493,9 +485,9 @@
     document.body.classList.add('done');
     window.scExamSheet = () => U.panelOpen('답안지', `<div class="sub">${e(r.name)} · ${r.try}번째 풀이 · ${r.score}점</div>` + omrHTML(r, id, q.no));
     const times = U.loadAttempts().filter(a => a['문항'] === q.id).length + r.try;
-    // 위 줄 = 푸는 화면과 같은 꼴(원장 12/24). [전체 문항] [틀린 문항만]은 뺌 — 번호 칸 빨강이 틀린 문항
+    // 위 줄 = 푸는 화면과 같은 꼴(원장 12/24). [전체 문항] [틀린 문항만]은 뺌 — 틀린 문항은 답안지 판에서
     v().innerHTML = `${U.frameHTML({title: short(r.name), left: `${r.try}번째 풀이 · ${r.score}점 · 맞힘 ${r.correct} · 틀림 ${r.items.filter(o => !o.ok && o.picked).length}${r.items.some(o => !o.picked) ? ` · 안 고름 ${r.items.filter(o => !o.picked).length}` : ''}`, prev: prev && href(prev), next: next && href(next), go: ['결과 보기', `#/시험/${e(id)}/답안지`],
-        nums: seq.map(o => ({no: o.no, href: href(o), cls: (o.ok ? 'ok' : 'no') + (o === q ? ' cur' : '')}))})}
+        nn: `${i + 1} / ${seq.length}`})}
       ${U.qheadHTML(q.id, q.no, q.source, q.points)}
       <div class="stem x">${fix(q.stem)}</div>
       <div class="choices">${window.chHeadHTML ? window.chHeadHTML(window.chHead(q.stem), false) : ''}${(q.choices || []).map((t, k) => `<div class="ch ${k + 1 === q.answer ? 'correct' : ''} ${k + 1 === q.picked && !q.ok ? 'mywrong' : ''} ${k + 1 === q.picked ? 'sel' : ''}"><span class="num">${k + 1}</span><span class="txt">${window.chRow ? window.chRow(fix ? fix(t) : t, window.chHead(q.stem)) : (window.chHTML || e)(fix ? fix(t) : t)}</span></div>`).join('')}</div>

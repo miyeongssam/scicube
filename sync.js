@@ -101,6 +101,14 @@ window.scSync = (function () {
     const pick = get('sc.pick', {}); let pickCh = false;
     rows.forEach(r => {
       const s = r.data || {}, l = byTid[r.tid];
+      // 하나씩 푼 문제(D날짜)는 두 기기에서 푼 것을 합친다(원장 12/25) — 한쪽이 지운 날이면 나중에 고친 쪽 그대로
+      if (l && l.day && s.day && l.status === '끝' && s.status === '끝') {
+        const from = [l.from || '', s.from || ''].sort()[1], ans = {}, at = q => String((ans[q] || {}).at || '');
+        [s, l].forEach(t => (t.ids || []).forEach(q => { const a = (t.ans || {})[q]; if (a && String(a.at || '') >= from && (!ans[q] || String(a.at || '') > at(q))) ans[q] = a; }));
+        const ids = Object.keys(ans).sort((a, b) => at(a).localeCompare(at(b))), m = Object.assign({}, tStamp(s) > tStamp(l) ? s : l, { ids, ans, from, end: [l.end || '', s.end || ''].sort()[1] });
+        if (ids.some(q => ((s.ans || {})[q] || {}).at !== ans[q].at)) m.upd = new Date().toISOString();   // 서버에 없는 풀이가 있으면 합친 것을 올린다
+        delete m.pick; byTid[r.tid] = m; if (tStamp(m) > tStamp(s)) up.push(r.tid); return;
+      }
       if (!l || tStamp(s) > tStamp(l)) {
         if (s.pick) { Object.keys(s.pick).forEach(i => { if (!pick[i]) { pick[i] = s.pick[i]; pickCh = true; } }); }
         const c = Object.assign({}, s); delete c.pick; byTid[r.tid] = c;

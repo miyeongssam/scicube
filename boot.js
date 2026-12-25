@@ -131,7 +131,8 @@ async function loadData() {
       '문제': fix(q.stem_html), '선지': (q.choices || []).map(c => fix(String(c || ''))), '해설': fix(q.explain_html), '보기해설': fix(q.bogi_html), '더': fix(q.more_html),
       '관련': rows.map(r => ({ '말': r.label || r.concept, '카드': r.concept })), '참고': q.refs,
       '메타': { '학년': q.grade || '', '시험종류': q.exam_type || '', '출제기관': q.agency || '', '연도': q.year == null ? '' : String(q.year), '월': q.month == null ? '' : String(q.month), '원과목': q.orig_subject || '', '교육과정': q.curriculum || '' },
-      '핵심': rows.filter(r => r.role !== 'related').map(r => r.concept)
+      '핵심': rows.filter(r => r.role !== 'related').map(r => r.concept),
+      '태그': q.tags || [], '숨김': q.visibility === 'owner'   // 문제 찾기(find.js) · 숨김은 관리자에게만 온다(서버 읽기 규칙)
     };
   });
   const C = {};
@@ -213,9 +214,9 @@ async function adminScreen(msg) {
 function startApp(isAdmin) {
   gate.style.display = 'none'; layout.style.display = '';
   const s = document.createElement('script');
-  s.src = 'app.js?v=73';
+  s.src = 'app.js?v=74';
   window.scIsAdmin = isAdmin;
-  s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=1'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
+  s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=2'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
   document.body.appendChild(s);
   const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');
   if (isAdmin) {

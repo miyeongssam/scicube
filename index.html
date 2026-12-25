@@ -596,6 +596,14 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 @media(min-width:701px){.choices:has(.chimg){grid-template-columns:repeat(3,1fr)}}
 #fq:focus{outline:2px solid var(--primary);outline-offset:-1px}.top .fbtn{margin-left:auto}.top .fbtn~.btn{margin-left:8px!important}
 .frow{display:block;padding:14px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}.frow b{font-weight:600}.frow .t{display:block;margin-top:4px;font-size:15px;line-height:1.5}.frow .u{display:block;margin-top:2px;font-size:13px;color:var(--sub)}
+/* 태그로 찾기(원장 2026-12-25 「만들어」) */
+.fbar{position:sticky;top:57px;z-index:5;background:var(--bg);display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.fbar label{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}.fbar input,.fr2 input{width:20px;height:20px;margin:0;flex:none}.fbar .btn{height:44px;margin-left:auto}
+.fr2{display:flex;gap:14px;align-items:flex-start;border-bottom:1px solid var(--line)}.fr2 label{padding:16px 0;cursor:pointer}.fr2 .frow{flex:1;min-width:0;border-bottom:0}.fr2 .hid{font-size:13px;color:var(--sub);margin-left:8px}
+.sg{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:8px;background:var(--bg)}.sg button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:0 16px;border:0;background:none;color:inherit;font:inherit;font-size:16px;cursor:pointer;text-align:left}.sg button:hover{background:var(--soft)}.sg span{color:var(--sub);font-size:14px;flex:none}
+.fmore{display:flex;justify-content:center;padding:16px 0}.fmore .btn{height:44px}
+@media(max-width:899px){.fbar{top:108px}}   /* 과목 메뉴 줄 아래 */
+@media(max-width:600px){.fbar{column-gap:10px;row-gap:0}.fbar .btn{padding:0 14px}.fbar label.sub{order:9;flex-basis:100%}}
 </style>
 </head>
 <body class="athome">
@@ -612,11 +620,11 @@ sub,sup{font-size:.72em;line-height:0}sub{vertical-align:-.25em}sup{vertical-ali
 <div id="gate" style="display:none"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="units.js?v=4"></script>
-<script src="sync.js?v=7"></script>
+<script src="sync.js?v=8"></script>
 <script src="exam.js?v=42"></script>
 <script src="past.js?v=10"></script>
 <script src="install.js?v=2"></script>
-<script src="boot.js?v=81"></script>
+<script src="boot.js?v=82"></script>
 
 </body>
 </html>

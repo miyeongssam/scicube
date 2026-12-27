@@ -24,23 +24,28 @@ window.scParse=function(s){const f={};let t=' '+s.normalize('NFKC').toLowerCase(
 // 말이 태그 이름과 똑같으면 그 태그와 그 말로 끝나는 태그(위치에너지 → 탄성위치에너지 · 단원 이름은 빼고) · 아니면 그 글자가 든 태그나 문제 글. 연도 · 과목 · 번호는 위 scParse로
 const N=t=>t.normalize('NFKC').toLowerCase().replace(/\s/g,'');
 let IX=null;
-function ix(){if(IX)return IX;const tag=new Map(),show={};
+// 뜻이 여럿인 말은 태그가 「주기(운동)」「주기(주기율표)」처럼 나뉘어 온다(2026-12-27). 「주기」를 치면 모두 묶어 보이고 뜻 단추를 맨 위에
+const SP={기기와발전:'기기와 발전',지구시스템:'지구 시스템',광합성색소:'광합성 색소',수소생산:'수소 생산',물의성질:'물의 성질',물의밀도:'물의 밀도',전자기유도:'전자기 유도',전기분해:'전기 분해',식물군집:'식물 군집',생명체구성:'생명체 구성',비생물요소:'비생물 요소',효소종류:'효소 종류',소비전력:'소비 전력',이온수:'이온 수',분자수:'분자 수'};
+function ix(){if(IX)return IX;const tag=new Map(),show={},sense={},nm={};
  Object.values(byId).forEach(q=>(q['태그']||[]).forEach(t=>{const k=N(t);if(!k)return;if(!tag.has(k))tag.set(k,new Set());tag.get(k).add(q.id);show[k]=show[k]||t}));
  // 보이는 이름은 띄어 쓴 것(단원 이름 · 개념 카드 이름)을 먼저
  Object.values(C).forEach(c=>{[c['이름'],...String(c['다른이름']||'').split(' · ')].forEach(n=>{if(n&&show[N(n)])show[N(n)]=n})});
  const unit=new Set();Object.values(byId).forEach(q=>{const n=UNAME(keyOf(q)),k=N(n||'');if(!k)return;unit.add(k);unit.add(N(q['단원키'].split(':')[1]||''));if(show[k])show[k]=n});
- return IX={tag,show,unit}}
+ Object.values(C).forEach(c=>{[c['이름'],...String(c['다른이름']||'').split(' · ')].forEach(n=>{if(n&&!nm[N(n)])nm[N(n)]=n})});
+ tag.forEach((_,k)=>{const m=/^(.+?)\((.+)\)$/.exec(k);if(!m)return;(sense[m[1]]=sense[m[1]]||[]).push(k);const o=/^(.+?)\((.+)\)$/.exec(show[k]);show[k]=(nm[m[1]]||o[1])+' ('+(SP[m[2]]||o[2])+')'});
+ Object.keys(sense).forEach(b=>{if(sense[b].length<2)delete sense[b]});
+ return IX={tag,show,unit,sense}}
 // 태그 하나가 가리키는 문항 — 「비분리 · 부도체 · 무중력」처럼 앞에 붙어 다른 뜻이 되는 말은 넣지 않는다
-const ts={};function tagSet(w){if(ts[w])return ts[w];const {tag,unit}=ix(),s=new Set(tag.get(w));
+const ts={};function tagSet(w){if(ts[w])return ts[w];const {tag,unit,sense}=ix(),s=new Set(tag.get(w));(sense[w]||[]).forEach(k=>tag.get(k).forEach(i=>s.add(i)));
  if(w.length>1)tag.forEach((v,k)=>{if(k!==w&&k.endsWith(w)&&!unit.has(k)&&!/^[비부반무]$/.test(k.slice(0,-w.length)))v.forEach(i=>s.add(i))});return ts[w]=s}
 const stemN=q=>q._n=q._n||N(q['문제'].replace(/<[^>]+>/g,''));
-const wordQ=(q,w)=>{const {tag}=ix();if(tag.has(w))return tagSet(w).has(q.id);return tagPart(w).has(q.id)||stemN(q).includes(w)};
+const wordQ=(q,w)=>{const {tag,sense}=ix();if(tag.has(w)||sense[w])return tagSet(w).has(q.id);return tagPart(w).has(q.id)||stemN(q).includes(w)};
 const tp={};function tagPart(w){if(tp[w])return tp[w];const s=new Set();ix().tag.forEach((v,k)=>{if(k.includes(w))v.forEach(i=>s.add(i))});return tp[w]=s}
 const ORD=(a,b)=>(+b['메타']['연도']*100+ +b['메타']['월'])-(+a['메타']['연도']*100+ +a['메타']['월'])||(a.id<b.id?-1:1);
 function srcQ(q,g){const M=q['메타'],p=q.id.split('-');
  return !(g.s&&!(p[3]||'').startsWith(g.s)||g.g&&M['학년']!==g.g||g.y&&M['연도']!==g.y||g.m&&+M['월']!==g.m||g.n!=null&&+p[p.length-1]!==g.n)}
 // 말 하나(쉼표 사이) → 맞는지 보는 함수
-function test(part){const w=N(part);if(ix().tag.has(w))return q=>wordQ(q,w);
+function test(part){const w=N(part);if(ix().tag.has(w)||ix().sense[w])return q=>wordQ(q,w);
  const f=scParse(part),src=!!(f.s||f.g||f.y||f.m||f.n!=null),ws=f.w.map(N);
  if(src&&!ws.length)return q=>srcQ(q,f);
  if(tagPart(w).size)return q=>wordQ(q,w);
@@ -58,11 +63,11 @@ window.scFindQ=function(s){window.scLoose='';const P=parts(s);if(!P.length)retur
 const adm=()=>!!window.scIsAdmin;
 let hid=false,cur=null,shown=50,picked='',y0=0;const sel=new Set();
 // 고를 태그: 앞에 적은 말에 모두 맞는 문항이 있는 태그만, 많은 것부터 8개. 같은 문항만 가리키는 비슷한 말은 하나로
-function sugg(v){const a=v.split(/[,，]/),last=a.pop(),w=N(last),{tag,show}=ix();if(!w||picked===w)return [];
+function sugg(v){const a=v.split(/[,，]/),last=a.pop(),w=N(last),{tag,show,sense}=ix(),S=sense[w]||[];if(!w||picked===w&&!S.length)return [];
  const T=a.map(x=>x.trim()).filter(Boolean).map(test),ok={},pass=i=>ok[i]!=null?ok[i]:(ok[i]=(!byId[i]['숨김']||hid)&&T.every(t=>t(byId[i]))),g={};
  if(!tag.has(w)&&/^[\d.\-]+$/.test(w))return [];
- tag.forEach((_,k)=>{if(!k.includes(w))return;const l=[...tagSet(k)].filter(pass).sort();if(!l.length)return;const key=l.join();if(!g[key]||k===w||g[key][2]!==w&&k.includes('위치에너지'))g[key]=[show[k],l.length,k]});
- const r=Object.values(g).sort((x,z)=>(z[2]===w)-(x[2]===w)||z[1]-x[1]).slice(0,8);
+ tag.forEach((_,k)=>{if(!k.includes(w)||S.length&&!S.includes(k)&&(w.length<2||!k.endsWith(w)&&!k.startsWith(w)))return;const l=[...tagSet(k)].filter(pass).sort();if(!l.length)return;const key=l.join();if(!g[key]||k===w||S.includes(k)||g[key][2]!==w&&k.includes('위치에너지'))g[key]=[show[k],l.length,k]});
+ const r=Object.values(g).sort((x,z)=>S.includes(z[2])-S.includes(x[2])||(z[2]===w)-(x[2]===w)||z[1]-x[1]).slice(0,8);
  return r.length===1&&r[0][2]===w?[]:r}
 const sub=t=>esc(t).replace(/([A-Z][a-z]?|\))(\d+)/g,'$1<sub>$2</sub>');
 function row(q){return `<div class="fr2"><label><input type="checkbox" data-i="${q.id}" ${sel.has(q.id)?'checked':''} aria-label="고르기"></label><a class="frow" href="#/문항/${q.id}"><b>${esc(srcCode(q['출처']))}</b>${q['숨김']?'<span class="hid">학생에게 안 보임</span>':''}<span class="t">${sub(stemFirst(q))}</span><span class="u">${esc(UNAME(keyOf(q)))}</span></a></div>`}

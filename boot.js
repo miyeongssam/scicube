@@ -216,7 +216,7 @@ function startApp(isAdmin) {
   const s = document.createElement('script');
   s.src = 'app.js?v=74';
   window.scIsAdmin = isAdmin;
-  s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=2'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
+  s.onload = () => { const f = document.createElement('script'); f.src = 'find.js?v=3'; document.body.appendChild(f); };   // 문제 찾기(돋보기)
   document.body.appendChild(s);
   const top = document.querySelector('.top .in'), homeB = document.getElementById('homeB');
   if (isAdmin) {
